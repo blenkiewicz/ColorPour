@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -203,6 +204,7 @@ fun ColorPourApp(viewModel: MainViewModel) {
                     GameScreen(
                         game = game,
                         hintBalance = viewModel.progress.hintBalance,
+                        largeText = viewModel.progress.largeText,
                         colorblindSymbols = viewModel.progress.colorblindSymbols,
                         hintMove = viewModel.hintMove,
                         isFindingHint = viewModel.isFindingHint,
@@ -357,6 +359,7 @@ private fun HomeScreen(
 private fun GameScreen(
     game: GameState,
     hintBalance: Int,
+    largeText: Boolean,
     colorblindSymbols: Boolean,
     hintMove: Pair<Int, Int>?,
     isFindingHint: Boolean,
@@ -376,31 +379,16 @@ private fun GameScreen(
             Text("${game.moves} moves", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text("${game.board.tubes.size} tubes", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            OutlinedButton(
-                onClick = onUndo,
-                enabled = game.history.isNotEmpty() || game.undosLeft == 0,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("Undo ${game.undosLeft}", maxLines = 1, overflow = TextOverflow.Clip)
-            }
-            OutlinedButton(onClick = onRestart, modifier = Modifier.weight(1f)) {
-                Text("Restart", maxLines = 1, overflow = TextOverflow.Clip)
-            }
-            Button(onClick = onHint, enabled = !isFindingHint, modifier = Modifier.weight(1f)) {
-                Text(if (isFindingHint) "..." else "Hint $hintBalance", maxLines = 1, overflow = TextOverflow.Clip)
-            }
-            FilledTonalButton(
-                onClick = onAddTube,
-                enabled = !game.extraTubeUsed,
-                modifier = Modifier.weight(1f)
-            ) {
-                Text("+Tube", maxLines = 1, overflow = TextOverflow.Clip)
-            }
-        }
+        GameToolbar(
+            game = game,
+            hintBalance = hintBalance,
+            largeText = largeText,
+            isFindingHint = isFindingHint,
+            onUndo = onUndo,
+            onRestart = onRestart,
+            onHint = onHint,
+            onAddTube = onAddTube
+        )
         if (hintMove != null) {
             Text(
                 "Try tube ${hintMove.first + 1} → ${hintMove.second + 1}",
@@ -447,6 +435,134 @@ private fun GameScreen(
             textAlign = TextAlign.Center,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun GameToolbar(
+    game: GameState,
+    hintBalance: Int,
+    largeText: Boolean,
+    isFindingHint: Boolean,
+    onUndo: () -> Unit,
+    onRestart: () -> Unit,
+    onHint: () -> Unit,
+    onAddTube: () -> Unit
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        if (largeText || maxWidth < 400.dp) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    UndoToolbarButton(
+                        undosLeft = game.undosLeft,
+                        enabled = game.history.isNotEmpty() || game.undosLeft == 0,
+                        onClick = onUndo,
+                        modifier = Modifier.weight(1f)
+                    )
+                    RestartToolbarButton(onClick = onRestart, modifier = Modifier.weight(1f))
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    HintToolbarButton(
+                        hintBalance = hintBalance,
+                        isFindingHint = isFindingHint,
+                        onClick = onHint,
+                        modifier = Modifier.weight(1f)
+                    )
+                    AddTubeToolbarButton(
+                        enabled = !game.extraTubeUsed,
+                        onClick = onAddTube,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                UndoToolbarButton(
+                    undosLeft = game.undosLeft,
+                    enabled = game.history.isNotEmpty() || game.undosLeft == 0,
+                    onClick = onUndo,
+                    modifier = Modifier.weight(1f)
+                )
+                RestartToolbarButton(onClick = onRestart, modifier = Modifier.weight(1f))
+                HintToolbarButton(
+                    hintBalance = hintBalance,
+                    isFindingHint = isFindingHint,
+                    onClick = onHint,
+                    modifier = Modifier.weight(1f)
+                )
+                AddTubeToolbarButton(
+                    enabled = !game.extraTubeUsed,
+                    onClick = onAddTube,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UndoToolbarButton(
+    undosLeft: Int,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Text("Undo $undosLeft", maxLines = 1, overflow = TextOverflow.Clip)
+    }
+}
+
+@Composable
+private fun RestartToolbarButton(onClick: () -> Unit, modifier: Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Text("Restart", maxLines = 1, overflow = TextOverflow.Clip)
+    }
+}
+
+@Composable
+private fun HintToolbarButton(
+    hintBalance: Int,
+    isFindingHint: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier
+) {
+    Button(
+        onClick = onClick,
+        enabled = !isFindingHint,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Text(if (isFindingHint) "..." else "Hint $hintBalance", maxLines = 1, overflow = TextOverflow.Clip)
+    }
+}
+
+@Composable
+private fun AddTubeToolbarButton(enabled: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    FilledTonalButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
+    ) {
+        Text("+Tube", maxLines = 1, overflow = TextOverflow.Clip)
     }
 }
 
