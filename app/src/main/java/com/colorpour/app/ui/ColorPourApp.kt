@@ -360,6 +360,7 @@ private fun GameScreen(
     game: GameState,
     hintBalance: Int,
     largeText: Boolean,
+    isExtreme: Boolean = false,
     colorblindSymbols: Boolean,
     hintMove: Pair<Int, Int>?,
     isFindingHint: Boolean,
@@ -378,6 +379,18 @@ private fun GameScreen(
         ) {
             Text("${game.moves} moves", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text("${game.board.tubes.size} tubes", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (game.board.strict) {
+            Text(
+                if (isExtreme) {
+                    "Extreme: 1 spare tube, colors move only if they all fit"
+                } else {
+                    "Hard mode: a color moves only if it all fits"
+                },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
         }
         GameToolbar(
             game = game,
@@ -585,25 +598,40 @@ private fun TubeView(
         else -> MaterialTheme.colorScheme.outline
     }
     val tube = board.tubes[index]
+    val completed = tube.size == board.capacity && tube.all { it == tube.first() }
+    val tubeShape = RoundedCornerShape(
+        topStart = 6.dp,
+        topEnd = 6.dp,
+        bottomStart = 20.dp,
+        bottomEnd = 20.dp
+    )
+    val blocksBottomToTop = buildList<Pair<Int?, Int>> {
+        var position = 0
+        while (position < tube.size) {
+            val colorId = tube[position]
+            var count = 1
+            while (position + count < tube.size && tube[position + count] == colorId) {
+                count++
+            }
+            add(colorId to count)
+            position += count
+        }
+        if (tube.size < board.capacity) add(null to board.capacity - tube.size)
+    }
     Column(
         modifier = modifier.offset(y = lift).width(43.dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier.fillMaxWidth().height(168.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .border(if (selected || highlightedFrom || highlightedTo) 3.dp else 2.dp, borderColor, RoundedCornerShape(12.dp))
-                .padding(4.dp)
+                .clip(tubeShape)
+                .border(if (selected || highlightedFrom || highlightedTo) 3.dp else 2.dp, borderColor, tubeShape)
         ) {
             Column(Modifier.fillMaxSize()) {
-                for (slot in board.capacity - 1 downTo 0) {
-                    val colorId = tube.getOrNull(slot)
+                blocksBottomToTop.asReversed().forEach { (colorId, count) ->
                     val liquid = colorId?.let { liquidColors[it % liquidColors.size] } ?: Color.Transparent
                     Box(
-                        modifier = Modifier.weight(1f).fillMaxWidth()
-                            .padding(vertical = 1.dp, horizontal = 1.dp)
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(liquid),
+                        modifier = Modifier.fillMaxWidth().weight(count.toFloat()).background(liquid),
                         contentAlignment = Alignment.Center
                     ) {
                         if (colorblindSymbols && colorId != null) {
@@ -618,7 +646,12 @@ private fun TubeView(
                 }
             }
         }
-        Text("${index + 1}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = if (completed) "✓" else "${index + 1}",
+            style = MaterialTheme.typography.labelSmall,
+            color = if (completed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            fontWeight = if (completed) FontWeight.Bold else FontWeight.Normal
+        )
     }
 }
 

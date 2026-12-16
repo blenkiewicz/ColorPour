@@ -81,14 +81,20 @@ fun solve(board: Board, maxStates: Int = DEFAULT_MAX_STATES): List<Pair<Int, Int
     return result
 }
 
-fun generateBoard(colors: Int, seed: Long, emptyTubes: Int = 2, capacity: Int = 4): Board {
+fun generateBoard(
+    colors: Int,
+    seed: Long,
+    emptyTubes: Int = 2,
+    capacity: Int = 4,
+    strict: Boolean = false
+): Board {
     require(colors > 1 && capacity > 1 && emptyTubes > 0)
     val units = buildList { repeat(colors) { color -> repeat(capacity) { add(color) } } }
     var attempt = 0L
     while (true) {
         val shuffled = units.shuffled(Random(seed + attempt * ATTEMPT_SEED_STEP))
         val tubes = shuffled.chunked(capacity) + List(emptyTubes) { emptyList() }
-        val board = Board(tubes, capacity)
+        val board = Board(tubes, capacity, strict)
         val hasSolvedFullTube = tubes.take(colors).any { tube ->
             tube.size == capacity && tube.all { it == tube.first() }
         }
@@ -111,6 +117,10 @@ fun colorsForLevel(level: Int): Int = when {
 }
 
 fun levelBoard(level: Int): Board =
-    generateBoard(colorsForLevel(level.coerceAtLeast(1)), seed = level.toLong())
+    generateBoard(
+        colorsForLevel(level.coerceAtLeast(1)),
+        seed = level.toLong(),
+        strict = level >= 21
+    )
 
 fun dailyBoard(epochDay: Long): Board = generateBoard(9, seed = epochDay * 7919)

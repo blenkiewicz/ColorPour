@@ -1,6 +1,6 @@
 package com.colorpour.app.domain
 
-data class Board(val tubes: List<List<Int>>, val capacity: Int = 4) {
+data class Board(val tubes: List<List<Int>>, val capacity: Int = 4, val strict: Boolean = false) {
     fun topRun(index: Int): Pair<Int, Int>? {
         val tube = tubes.getOrNull(index).orEmpty()
         val color = tube.lastOrNull() ?: return null
@@ -20,6 +20,7 @@ data class Board(val tubes: List<List<Int>>, val capacity: Int = 4) {
         if (source.size == capacity && source.all { it == source.first() }) return false
         if (target.isNotEmpty() && target.last() != source.last()) return false
         if (target.isEmpty() && source.all { it == source.first() }) return false
+        if (strict && requireNotNull(topRun(from)).second > capacity - target.size) return false
         return true
     }
 
@@ -45,8 +46,9 @@ data class Board(val tubes: List<List<Int>>, val capacity: Int = 4) {
     }
 
     internal fun orderedStateKey(): String =
-        "$capacity|" + tubes.joinToString("|") { tube -> tube.joinToString(",") }
+        "${if (strict) "S" else "N"}|$capacity|" + tubes.joinToString("|") { tube -> tube.joinToString(",") }
 
     internal fun canonicalStateKey(): String =
-        "$capacity|" + tubes.map { tube -> tube.joinToString(",") }.sorted().joinToString("|")
+        "${if (strict) "S" else "N"}|$capacity|" +
+            tubes.map { tube -> tube.joinToString(",") }.sorted().joinToString("|")
 }

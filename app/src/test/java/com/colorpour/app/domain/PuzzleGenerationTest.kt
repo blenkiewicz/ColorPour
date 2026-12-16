@@ -36,6 +36,13 @@ class PuzzleGenerationTest {
     }
 
     @Test
+    fun strictModeStartsAtLevelTwentyOneAndDailyBoardsRemainNonStrict() {
+        assertEquals(false, levelBoard(20).strict)
+        assertEquals(true, levelBoard(21).strict)
+        assertEquals(false, dailyBoard(20_000L).strict)
+    }
+
+    @Test
     fun solverMovesSolveGeneratedBoard() {
         val initial = generateBoard(colors = 4, seed = 9001L)
         val moves = solve(initial)

@@ -2,6 +2,7 @@ package com.colorpour.app.domain
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -44,6 +45,26 @@ class BoardTest {
         assertFalse(board.canPour(1, 1))
         assertFalse(board.canPour(-1, 0))
         assertFalse(board.canPour(0, 4))
+    }
+
+    @Test
+    fun strictPoursRequireTheWholeTopRunToFit() {
+        val source = listOf(listOf(0, 1, 1), listOf(2, 1, 1))
+        assertTrue(Board(source, capacity = 4).canPour(0, 1))
+        assertFalse(Board(source, capacity = 4, strict = true).canPour(0, 1))
+
+        val exactFit = Board(listOf(listOf(0, 1, 1), listOf(2, 1)), capacity = 4, strict = true)
+        assertTrue(exactFit.canPour(0, 1))
+    }
+
+    @Test
+    fun strictModeIsPreservedByAddedTubesAndDistinguishedInStateKeys() {
+        val normal = Board(listOf(listOf(0, 1), listOf(1)), strict = false)
+        val strict = normal.copy(strict = true)
+
+        assertTrue(strict.addEmptyTube().strict)
+        assertNotEquals(normal.orderedStateKey(), strict.orderedStateKey())
+        assertNotEquals(normal.canonicalStateKey(), strict.canonicalStateKey())
     }
 
     @Test
