@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -409,29 +410,32 @@ private fun GameScreen(
                 fontWeight = FontWeight.Bold
             )
         }
-        Column(
-            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.Center
-        ) {
-            game.board.tubes.chunked(7).forEachIndexed { rowIndex, rowTubes ->
-                val firstTubeIndex = rowIndex * 7
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    rowTubes.forEachIndexed { tubeIndex, _ ->
-                        val index = firstTubeIndex + tubeIndex
-                        TubeView(
-                            board = game.board,
-                            index = index,
-                            selected = game.selected == index,
-                            highlightedFrom = hintMove?.first == index,
-                            highlightedTo = hintMove?.second == index,
-                            colorblindSymbols = colorblindSymbols,
-                            onClick = { onTapTube(index) },
-                            modifier = Modifier.padding(horizontal = 3.dp)
-                        )
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            val perRow = (maxWidth / 49.dp).toInt().coerceIn(1, 7)
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.Center
+            ) {
+                game.board.tubes.chunked(perRow).forEachIndexed { rowIndex, rowTubes ->
+                    val firstTubeIndex = rowIndex * perRow
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        rowTubes.forEachIndexed { tubeIndex, _ ->
+                            val index = firstTubeIndex + tubeIndex
+                            TubeView(
+                                board = game.board,
+                                index = index,
+                                selected = game.selected == index,
+                                highlightedFrom = hintMove?.first == index,
+                                highlightedTo = hintMove?.second == index,
+                                colorblindSymbols = colorblindSymbols,
+                                onClick = { onTapTube(index) },
+                                modifier = Modifier.padding(horizontal = 3.dp)
+                            )
+                        }
                     }
                 }
             }
