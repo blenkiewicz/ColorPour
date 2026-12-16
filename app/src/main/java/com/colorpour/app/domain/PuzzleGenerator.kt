@@ -68,11 +68,17 @@ fun solve(board: Board, maxStates: Int = DEFAULT_MAX_STATES): List<Pair<Int, Int
     }
 
     search(board)
-    return solution?.also { result ->
-        synchronized(solutionCache) {
-            solutionCache[startKey] = result
-        }
+    val result = solution ?: return null
+    val cacheEntries = ArrayList<Pair<String, List<Pair<Int, Int>>>>(result.size)
+    var current = board
+    result.forEachIndexed { index, move ->
+        cacheEntries += current.orderedStateKey() to result.drop(index)
+        current = current.pour(move.first, move.second)
     }
+    synchronized(solutionCache) {
+        cacheEntries.forEach { (key, suffix) -> solutionCache[key] = suffix }
+    }
+    return result
 }
 
 fun generateBoard(colors: Int, seed: Long, emptyTubes: Int = 2, capacity: Int = 4): Board {

@@ -48,6 +48,16 @@ class PuzzleGenerationTest {
     }
 
     @Test
+    fun solvingAnIntermediateBoardReturnsTheCachedSolutionSuffix() {
+        val board = levelBoard(30)
+        val solution = requireNotNull(solve(board))
+        assertTrue(solution.isNotEmpty())
+        val firstMove = solution.first()
+        val intermediate = board.pour(firstMove.first, firstMove.second)
+        assertEquals(solution.drop(1), solve(intermediate))
+    }
+
+    @Test
     fun levelColorBandsAndDailyBoardsAreDeterministic() {
         assertEquals(3, colorsForLevel(-1))
         assertEquals(3, colorsForLevel(1))
