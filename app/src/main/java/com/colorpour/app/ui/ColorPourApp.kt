@@ -7,6 +7,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -126,6 +128,7 @@ fun ColorPourApp(viewModel: MainViewModel) {
                             Screen.Settings -> "Settings"
                             is Screen.Game -> when (val mode = current.mode) {
                                 is GameMode.Level -> "Level ${mode.level}"
+                                is GameMode.Extreme -> "Extreme ${mode.level}"
                                 GameMode.Daily -> "Daily Challenge"
                             }
                         }
@@ -159,11 +162,13 @@ fun ColorPourApp(viewModel: MainViewModel) {
         when (val current = screen) {
             Screen.Home -> HomeScreen(
                 level = viewModel.progress.currentLevel,
+                extremeLevel = viewModel.progress.extremeLevel,
                 hints = viewModel.progress.hintBalance,
                 dailyStreak = viewModel.progress.dailyStreak,
                 bestStreak = viewModel.progress.bestStreak,
                 dailySolved = viewModel.dailySolvedToday,
                 onPlay = viewModel::openLevel,
+                onExtreme = viewModel::openExtreme,
                 onDaily = viewModel::openDaily,
                 modifier = Modifier.padding(padding)
             )
@@ -205,6 +210,7 @@ fun ColorPourApp(viewModel: MainViewModel) {
                         game = game,
                         hintBalance = viewModel.progress.hintBalance,
                         largeText = viewModel.progress.largeText,
+                        isExtreme = current.mode is GameMode.Extreme,
                         colorblindSymbols = viewModel.progress.colorblindSymbols,
                         hintMove = viewModel.hintMove,
                         isFindingHint = viewModel.isFindingHint,
@@ -288,7 +294,13 @@ fun ColorPourApp(viewModel: MainViewModel) {
                                         }
                                     }
                                 }) {
-                                    Text(if (current.mode == GameMode.Daily) "Done" else "Next level")
+                                    Text(
+                                        when (current.mode) {
+                                            GameMode.Daily -> "Done"
+                                            is GameMode.Extreme -> "Next Extreme"
+                                            is GameMode.Level -> "Next level"
+                                        }
+                                    )
                                 }
                             }
                         )
@@ -302,11 +314,13 @@ fun ColorPourApp(viewModel: MainViewModel) {
 @Composable
 private fun HomeScreen(
     level: Int,
+    extremeLevel: Int,
     hints: Int,
     dailyStreak: Int,
     bestStreak: Int,
     dailySolved: Boolean,
     onPlay: () -> Unit,
+    onExtreme: () -> Unit,
     onDaily: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -322,6 +336,14 @@ private fun HomeScreen(
         )
         Button(onClick = onPlay, modifier = Modifier.fillMaxWidth().height(64.dp)) {
             Text("Play Level $level", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        }
+        OutlinedButton(
+            onClick = onExtreme,
+            modifier = Modifier.fillMaxWidth(),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.secondary)
+        ) {
+            Text("Extreme · Level $extremeLevel", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         Card(
             onClick = onDaily,

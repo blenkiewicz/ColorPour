@@ -7,6 +7,7 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 data class Progress(
     val currentLevel: Int = 1,
+    val extremeLevel: Int = 1,
     val hintBalance: Int = 3,
     val solvedCount: Int = 0,
     val dailyStreak: Int = 0,
@@ -29,6 +30,7 @@ class GameRepository(context: Context) {
 
     fun read(): Progress = Progress(
         currentLevel = preferences.getInt("current_level", 1),
+        extremeLevel = preferences.getInt("extreme_level", 1),
         hintBalance = preferences.getInt("hint_balance", 3),
         solvedCount = preferences.getInt("solved_count", 0),
         dailyStreak = preferences.getInt("daily_streak", 0),
@@ -45,6 +47,7 @@ class GameRepository(context: Context) {
     fun save(progress: Progress) {
         preferences.edit {
             putInt("current_level", progress.currentLevel)
+            putInt("extreme_level", progress.extremeLevel)
             putInt("hint_balance", progress.hintBalance)
             putInt("solved_count", progress.solvedCount)
             putInt("daily_streak", progress.dailyStreak)

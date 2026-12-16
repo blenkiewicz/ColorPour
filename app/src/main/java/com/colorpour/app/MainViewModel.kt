@@ -12,6 +12,7 @@ import com.colorpour.app.data.ThemeMode
 import com.colorpour.app.data.nextDailyStreak
 import com.colorpour.app.domain.GameState
 import com.colorpour.app.domain.dailyBoard
+import com.colorpour.app.domain.extremeBoard
 import com.colorpour.app.domain.levelBoard
 import com.colorpour.app.domain.solve
 import java.util.Calendar
@@ -22,6 +23,7 @@ import kotlinx.coroutines.withContext
 
 sealed class GameMode {
     data class Level(val level: Int) : GameMode()
+    data class Extreme(val level: Int) : GameMode()
     data object Daily : GameMode()
 }
 
@@ -67,6 +69,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openLevel() {
         startGame(GameMode.Level(progress.currentLevel))
+    }
+
+    fun openExtreme() {
+        startGame(GameMode.Extreme(progress.extremeLevel))
     }
 
     fun openDaily() {
@@ -164,6 +170,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (mode.level % 3 == 0) onLevelBreak()
                 startGame(GameMode.Level(progress.currentLevel))
             }
+            is GameMode.Extreme -> {
+                if (mode.level % 3 == 0) onLevelBreak()
+                startGame(GameMode.Extreme(progress.extremeLevel))
+            }
             GameMode.Daily -> goHome()
         }
     }
@@ -215,6 +225,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val board = withContext(Dispatchers.Default) {
                 when (mode) {
                     is GameMode.Level -> levelBoard(mode.level)
+                    is GameMode.Extreme -> extremeBoard(mode.level)
                     GameMode.Daily -> dailyBoard(requireNotNull(day))
                 }
             }
@@ -231,6 +242,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val next = when (mode) {
             is GameMode.Level -> progress.copy(
                 currentLevel = maxOf(progress.currentLevel, mode.level + 1),
+                solvedCount = progress.solvedCount + 1
+            )
+            is GameMode.Extreme -> progress.copy(
+                extremeLevel = maxOf(progress.extremeLevel, mode.level + 1),
                 solvedCount = progress.solvedCount + 1
             )
             GameMode.Daily -> {

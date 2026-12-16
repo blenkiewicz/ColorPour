@@ -65,6 +65,21 @@ class PuzzleGenerationTest {
     }
 
     @Test
+    fun extremeBoardsOneThroughSixtyAreDeterministicStrictAndSolvable() {
+        for (level in 1..60) {
+            val board = extremeBoard(level)
+            assertEquals("Extreme $level should be deterministic", board, extremeBoard(level))
+            assertTrue("Extreme $level should be strict", board.strict)
+            assertEquals("Extreme $level should have one spare tube", 1, board.tubes.count { it.isEmpty() })
+            val solved = requireNotNull(solve(board)).fold(board) { current, (from, to) ->
+                assertTrue("Invalid Extreme $level solver move $from -> $to", current.canPour(from, to))
+                current.pour(from, to)
+            }
+            assertTrue("Extreme $level should solve", solved.isSolved)
+        }
+    }
+
+    @Test
     fun levelColorBandsAndDailyBoardsAreDeterministic() {
         assertEquals(3, colorsForLevel(-1))
         assertEquals(3, colorsForLevel(1))

@@ -124,3 +124,17 @@ fun levelBoard(level: Int): Board =
     )
 
 fun dailyBoard(epochDay: Long): Board = generateBoard(9, seed = epochDay * 7919)
+
+fun extremeColors(level: Int): Int = when {
+    level <= 5 -> 5
+    level <= 15 -> 6
+    level <= 30 -> 7
+    else -> 8
+}
+
+fun extremeBoard(level: Int): Board = generateBoard(
+    colors = extremeColors(level),
+    seed = level * 104_729L + 17,
+    emptyTubes = 1,
+    strict = true
+)
