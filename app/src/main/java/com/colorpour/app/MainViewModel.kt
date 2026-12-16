@@ -89,9 +89,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun tapTube(index: Int) {
-        clearHint()
-        val updated = gameState?.tap(index) ?: return
+        val current = gameState ?: return
+        val updated = current.tap(index)
         gameState = updated
+        val keepHint = hintMove != null &&
+            updated.board == current.board &&
+            updated.selected == hintMove?.first
+        if (!keepHint) clearHint()
         if (updated.board.isSolved) {
             (screen as? Screen.Game)?.let { recordCompletion(it.mode) }
         }
