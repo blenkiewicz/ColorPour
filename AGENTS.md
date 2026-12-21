@@ -2,7 +2,7 @@
 
 ## Stack
 - Native Android application using Kotlin, Jetpack Compose, and Material 3.
-- Application ID: `com.colorpour.app`; minimum SDK 24; target SDK 36.
+- Application ID: `com.materialmateapp.colorpour` (Kotlin namespace stays `com.colorpour.app`); minimum SDK 24; target SDK 36.
 - Puzzle progress and preferences are stored locally with SharedPreferences. There is no account or developer backend.
 - Ads use Google AdMob and Google UMP for consent. The game is intended for a general adult audience and is not child-directed.
 
