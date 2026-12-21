@@ -191,7 +191,7 @@ fun ColorPourApp(viewModel: MainViewModel) {
                 },
                 onFeedback = {
                     runCatching {
-                        activity?.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")))
+                        activity?.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:materialmate.app@gmail.com?subject=ColorPour%20feedback")))
                     }.onFailure { viewModel.showMessage("No email app is available.") }
                 },
                 modifier = Modifier.padding(padding)
