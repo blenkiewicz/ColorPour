@@ -43,7 +43,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.colorpour.app"
+        applicationId = "com.materialmateapp.colorpour"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
