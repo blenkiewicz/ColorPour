@@ -36,6 +36,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -146,17 +149,27 @@ internal fun TubeView(
         bottomStart = (tubeWidth / 2 - 7.dp).coerceAtLeast(3.dp),
         bottomEnd = (tubeWidth / 2 - 7.dp).coerceAtLeast(3.dp)
     )
-    val clickModifier = onClick?.let { Modifier.clickable(onClick = it) } ?: Modifier
+    val tubeContentDescription = buildString {
+        append("Tube ${index + 1}")
+        if (selected) append(", selected")
+        if (completed) append(", complete")
+    }
+    val clickModifier = onClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
 
     Column(
-        modifier = modifier.width(tubeWidth),
+        modifier = modifier
+            .width(tubeWidth)
+            .then(clickModifier)
+            .clearAndSetSemantics {
+                contentDescription = tubeContentDescription
+                role = Role.Button
+            },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(tubeHeight)
-                .then(clickModifier)
                 .drawWithCache {
                     val density = this
                     val bodyLeft = with(density) { 3.dp.toPx() }

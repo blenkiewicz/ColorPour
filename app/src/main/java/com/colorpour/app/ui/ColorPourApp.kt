@@ -89,6 +89,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -986,7 +989,7 @@ private fun ToolbarIconAction(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1001,14 +1004,18 @@ private fun ToolbarIconAction(
         ) {
             if (loading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(20.dp).then(
+                        if (labelsVisible) Modifier else Modifier.semantics {
+                            contentDescription = label
+                        }
+                    ),
                     strokeWidth = 2.dp,
                     color = MaterialTheme.colorScheme.tertiary
                 )
             } else {
                 Icon(
                     icon,
-                    contentDescription = null,
+                    contentDescription = if (labelsVisible) null else label,
                     modifier = Modifier.size(21.dp),
                     tint = if (enabled) MaterialTheme.colorScheme.onSurface else
                         MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f)
@@ -1033,7 +1040,7 @@ private fun ToolbarIconAction(
             if (videoMarker) {
                 Icon(
                     Icons.Default.OndemandVideo,
-                    contentDescription = "Rewarded video",
+                    contentDescription = null,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(1.dp)
