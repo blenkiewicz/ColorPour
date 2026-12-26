@@ -80,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -90,6 +91,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -690,7 +692,16 @@ private fun GameScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 4.dp),
+                .padding(vertical = 4.dp)
+                .then(
+                    if (game.board.isSolved) {
+                        Modifier
+                            .clearAndSetSemantics { }
+                            .focusProperties { canFocus = false }
+                    } else {
+                        Modifier
+                    }
+                ),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Row(
@@ -717,6 +728,7 @@ private fun GameScreen(
                 hintBalance = hintBalance,
                 findingHint = findingHint,
                 largeText = largeText,
+                actionsEnabled = !game.board.isSolved,
                 onUndo = onUndo,
                 onRestart = onRestart,
                 onHint = onHint,
@@ -793,7 +805,7 @@ private fun GameScreen(
                                             0f
                                         },
                                         animationsEnabled = animationsEnabled,
-                                        onClick = { onTubeTap(index) }
+                                        onClick = { if (!game.board.isSolved) onTubeTap(index) }
                                     )
                                 }
                             }
@@ -922,6 +934,7 @@ private fun GameToolbar(
     hintBalance: Int,
     findingHint: Boolean,
     largeText: Boolean,
+    actionsEnabled: Boolean,
     onUndo: () -> Unit,
     onRestart: () -> Unit,
     onHint: () -> Unit,
@@ -939,7 +952,7 @@ private fun GameToolbar(
                 icon = Icons.AutoMirrored.Filled.Undo,
                 label = "Undo",
                 badge = game.undosLeft,
-                enabled = game.history.isNotEmpty(),
+                enabled = actionsEnabled && game.history.isNotEmpty(),
                 labelsVisible = labelsVisible,
                 onClick = onUndo
             )
@@ -947,7 +960,7 @@ private fun GameToolbar(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Default.Refresh,
                 label = "Restart",
-                enabled = true,
+                enabled = actionsEnabled,
                 labelsVisible = labelsVisible,
                 onClick = onRestart
             )
@@ -957,7 +970,7 @@ private fun GameToolbar(
                 label = "Hint",
                 badge = hintBalance,
                 loading = findingHint,
-                enabled = !findingHint,
+                enabled = actionsEnabled && !findingHint,
                 labelsVisible = labelsVisible,
                 onClick = onHint
             )
@@ -966,7 +979,7 @@ private fun GameToolbar(
                 icon = Icons.Default.Add,
                 label = "+Tube",
                 videoMarker = true,
-                enabled = !game.extraTubeUsed,
+                enabled = actionsEnabled && !game.extraTubeUsed,
                 labelsVisible = labelsVisible,
                 onClick = onAddTube
             )
