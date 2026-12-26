@@ -332,42 +332,44 @@ fun ColorPourApp(viewModel: MainViewModel) {
     }
 
     if (viewModel.isStuck) {
-        AlertDialog(
-            onDismissRequest = { },
-            title = { Text("No moves left") },
-            text = { Text("Undo a move, earn an extra tube, or restart this puzzle.") },
-            confirmButton = {
-                TextButton(onClick = viewModel::restartPuzzle) { Text("Restart") }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(
-                        onClick = {
-                            if (!viewModel.undo() && game.undosLeft == 0) {
-                                reward(activity, viewModel, "No undo reward is available right now.") {
-                                    viewModel.addUndos(3)
+        viewModel.gameState?.let { game ->
+            AlertDialog(
+                onDismissRequest = { },
+                title = { Text("No moves left") },
+                text = { Text("Undo a move, earn an extra tube, or restart this puzzle.") },
+                confirmButton = {
+                    TextButton(onClick = viewModel::restartPuzzle) { Text("Restart") }
+                },
+                dismissButton = {
+                    Row {
+                        TextButton(
+                            onClick = {
+                                if (!viewModel.undo() && game.undosLeft == 0) {
+                                    reward(activity, viewModel, "No undo reward is available right now.") {
+                                        viewModel.addUndos(3)
+                                    }
                                 }
-                            }
-                        },
-                        enabled = game.history.isNotEmpty() || game.undosLeft == 0
-                    ) {
-                        Text("Undo")
+                            },
+                            enabled = game.history.isNotEmpty() || game.undosLeft == 0
+                        ) {
+                            Text("Undo")
+                        }
+                        TextButton(
+                            onClick = {
+                                reward(activity, viewModel, "No rewarded video is available right now.") {
+                                    viewModel.addTube()
+                                }
+                            },
+                            enabled = !game.extraTubeUsed
+                        ) {
+                            Text("+1 Tube")
+                        }
                     }
-                    TextButton(
-                        onClick = {
-                            reward(activity, viewModel, "No rewarded video is available right now.") {
-                                viewModel.addTube()
-                            }
-                        },
-                        enabled = !game.extraTubeUsed
-                    ) {
-                        Text("+1 Tube")
-                    }
-                }
-            },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
-        )
+                },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f)
+            )
+        }
     }
 }
 
