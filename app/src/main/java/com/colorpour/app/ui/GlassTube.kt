@@ -178,9 +178,25 @@ internal fun TubeView(
         label = "tubeLift$index"
     ).value
     val tubeContentDescription = buildString {
-        append("Tube ${index + 1}")
-        if (selected) append(", selected")
-        if (completed) append(", complete")
+        append("Tube ${index + 1}: ")
+        if (currentTube.isEmpty()) {
+            append("empty")
+        } else {
+            append(
+                currentTube.joinToString(", ") { colorId ->
+                    val colorIndex = colorId % liquidColorNames.size
+                    val colorName = liquidColorNames[colorIndex]
+                    if (colorblindSymbols) {
+                        "$colorName ${colorSymbolNames[colorIndex]}"
+                    } else {
+                        colorName
+                    }
+                }
+            )
+        }
+        append(".")
+        if (selected) append(" Selected.")
+        if (completed) append(" Complete.")
     }
     val clickModifier = onClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
 

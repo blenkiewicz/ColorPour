@@ -32,7 +32,36 @@ internal val liquidColors = listOf(
     Color(0xFF7CB342)
 )
 
+internal val liquidColorNames = listOf(
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "teal",
+    "blue",
+    "indigo",
+    "purple",
+    "magenta",
+    "brown",
+    "slate",
+    "lime"
+)
+
 internal val colorSymbols = listOf("●", "▲", "■", "◆", "★", "♥", "♣", "♠", "✚", "✖", "⬟", "☾")
+internal val colorSymbolNames = listOf(
+    "circle",
+    "triangle",
+    "square",
+    "diamond",
+    "star",
+    "heart",
+    "clover",
+    "spade",
+    "plus",
+    "cross",
+    "hexagon",
+    "crescent"
+)
 
 internal val liquidSideGradientBrushes = liquidColors.map { color ->
     val edge = color.darkened(0.30f)
