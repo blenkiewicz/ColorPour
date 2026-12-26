@@ -68,10 +68,12 @@ internal val liquidSideGradientBrushes = liquidColors.map { color ->
     Brush.horizontalGradient(
         colorStops = arrayOf(
             0f to edge,
-            0.18f to color.lightened(0.08f),
-            0.35f to color.lightened(0.20f),
-            0.62f to color.lightened(0.10f),
-            0.82f to color,
+            0.18f to color,
+            0.30f to color.lightened(0.18f),
+            0.38f to color.lightened(0.18f),
+            0.46f to color,
+            0.76f to color,
+            0.86f to color.darkened(0.10f),
             1f to edge
         )
     )
@@ -81,8 +83,8 @@ internal val liquidSurfaceBrushes = liquidColors.map { color ->
     Brush.horizontalGradient(
         colorStops = arrayOf(
             0f to color.lightened(0.18f),
-            0.35f to color.lightened(0.34f),
-            1f to color.lightened(0.16f)
+            0.35f to color.lightened(0.25f),
+            1f to color.lightened(0.18f)
         )
     )
 }

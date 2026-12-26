@@ -28,6 +28,8 @@ import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
@@ -54,7 +56,6 @@ private data class BubbleSpec(
     val x: Float,
     val restingY: Float,
     val radiusDp: Float,
-    val alpha: Float,
     val phase: Float
 )
 
@@ -63,7 +64,6 @@ private data class BubbleDrawSpec(
     val x: Float,
     val restingY: Float,
     val radius: Float,
-    val alpha: Float,
     val phase: Float
 )
 
@@ -115,19 +115,23 @@ internal fun TubeView(
         if (tube.isEmpty()) {
             emptyList()
         } else {
-            val bubbleCount = 4 + ((index * 31 + tube.size * 17) % 4)
+            val bubbleCount = 6 + ((index * 31 + tube.size * 17) % 5)
             buildList {
                 var bubble = 0
                 while (bubble < bubbleCount) {
-                    val segment = bubble % tube.size
+                    val segmentPicker = Random(index * 104729 + bubble * 97 + 17)
+                    val segment = if (bubble % 3 == 0) {
+                        segmentPicker.nextInt(tube.size)
+                    } else {
+                        tube.lastIndex
+                    }
                     val random = Random(index * 104729 + segment * 13007 + bubble * 97 + 17)
                     add(
                         BubbleSpec(
                             segment = segment,
                             x = 0.16f + random.nextFloat() * 0.68f,
                             restingY = 0.08f + random.nextFloat() * 0.84f,
-                            radiusDp = 1.2f + random.nextFloat() * 1.8f,
-                            alpha = 0.25f + random.nextFloat() * 0.20f,
+                            radiusDp = 2f + random.nextFloat() * 3f,
                             phase = random.nextFloat()
                         )
                     )
@@ -235,9 +239,48 @@ internal fun TubeView(
                     val innerBottom = bodyBottom - with(densityScale) { 4.dp.toPx() }
                     val innerWidth = innerRight - innerLeft
                     val segmentHeight = (innerBottom - innerTop) / board.capacity.toFloat()
-                    val ellipseHeight = bodyWidth * 0.18f
-                    val outerStroke = with(densityScale) { 2.dp.toPx() }
-                    val innerStroke = with(densityScale) { 1.dp.toPx() }
+                    val liquidSurfaceHeight = bodyWidth * 0.16f
+                    val outerStroke = Stroke(
+                        width = with(densityScale) { 2.dp.toPx() },
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val innerStroke = Stroke(
+                        width = with(densityScale) { 1.dp.toPx() },
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val glowOuterStroke = Stroke(
+                        width = with(densityScale) { 7.dp.toPx() },
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val glowMiddleStroke = Stroke(
+                        width = with(densityScale) { 4.5.dp.toPx() },
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val glowInnerStroke = Stroke(
+                        width = with(densityScale) { 2.5.dp.toPx() },
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val glowCoreStroke = Stroke(
+                        width = with(densityScale) { 1.5.dp.toPx() },
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val liquidSurfaceRimStroke = Stroke(
+                        width = with(densityScale) { 0.8.dp.toPx() },
+                        cap = StrokeCap.Round
+                    )
+                    val liquidTopRimStroke = Stroke(
+                        width = with(densityScale) { 0.8.dp.toPx() },
+                        cap = StrokeCap.Round
+                    )
+                    val bubbleRimStroke = Stroke(
+                        width = with(densityScale) { 0.8.dp.toPx() }
+                    )
                     val lipHeight = bodyWidth * 0.22f
                     val lipLeft = bodyLeft - with(densityScale) { 2.dp.toPx() }
                     val lipWidth = bodyWidth + with(densityScale) { 4.dp.toPx() }
@@ -268,28 +311,40 @@ internal fun TubeView(
                         quadraticTo(innerLeft, innerTop, innerLeft + topRadius, innerTop)
                         close()
                     }
+                    val liquidOutlinePath = Path()
                     val baseColor = tube.firstOrNull()?.let { liquidColors[it % liquidColors.size] }
                     val glowColor = completedColor ?: baseColor ?: highlightColor
+                    val glowCenter = Offset(
+                        size.width / 2f,
+                        innerTop + (innerBottom - innerTop) * 0.70f
+                    )
+                    val glowRadius = size.width * 1.1f
                     val glowBrush = glowColor?.let { color ->
                         Brush.radialGradient(
                             colors = listOf(
-                                color.copy(alpha = if (completed) 0.34f else 0.25f),
+                                color.copy(alpha = if (completed) 0.55f else 0.45f),
                                 Color.Transparent
                             ),
-                            center = Offset(size.width / 2f, size.height * 0.60f),
-                            radius = size.width * 0.82f
+                            center = glowCenter,
+                            radius = glowRadius
                         )
                     }
+                    val floorHeight = with(densityScale) { 12.dp.toPx() }
+                    val floorCenter = Offset(
+                        size.width / 2f,
+                        with(densityScale) { 6.dp.toPx() }
+                    )
+                    val floorRadius = bodyWidth * 0.9f
                     val floorShadow = Brush.radialGradient(
-                        colors = listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent),
-                        center = Offset(size.width / 2f, with(densityScale) { 5.dp.toPx() }),
-                        radius = size.width * 0.72f
+                        colors = listOf(Color.Black.copy(alpha = 0.25f), Color.Transparent),
+                        center = floorCenter,
+                        radius = floorRadius
                     )
                     val floorReflection = baseColor?.let { color ->
                         Brush.radialGradient(
-                            colors = listOf(color.copy(alpha = 0.16f), Color.Transparent),
-                            center = Offset(size.width / 2f, with(densityScale) { 5.dp.toPx() }),
-                            radius = size.width * 0.72f
+                            colors = listOf(color.copy(alpha = 0.35f), Color.Transparent),
+                            center = floorCenter,
+                            radius = floorRadius
                         )
                     }
                     val glassBodyBrush = Brush.horizontalGradient(
@@ -303,12 +358,23 @@ internal fun TubeView(
                     )
                     val leftStreakBrush = Brush.verticalGradient(
                         colors = listOf(
-                            Color.White.copy(alpha = 0.55f),
-                            Color.White.copy(alpha = 0.20f),
+                            Color.White.copy(alpha = 0.70f),
+                            Color.White.copy(alpha = 0.28f),
                             Color.Transparent
                         ),
                         startY = bodyTop,
                         endY = bodyBottom
+                    )
+                    val wideStreakLeft = bodyLeft + bodyWidth * 0.27f
+                    val wideStreakWidth = bodyWidth * 0.25f
+                    val wideStreakBrush = Brush.horizontalGradient(
+                        colorStops = arrayOf(
+                            0f to Color.Transparent,
+                            0.5f to Color.White.copy(alpha = 0.12f),
+                            1f to Color.Transparent
+                        ),
+                        startX = wideStreakLeft,
+                        endX = wideStreakLeft + wideStreakWidth
                     )
                     val rightStreakBrush = Brush.verticalGradient(
                         colors = listOf(
@@ -326,7 +392,6 @@ internal fun TubeView(
                             x = spec.x,
                             restingY = spec.restingY,
                             radius = with(densityScale) { spec.radiusDp.dp.toPx() },
-                            alpha = spec.alpha,
                             phase = spec.phase
                         )
                     }
@@ -356,46 +421,48 @@ internal fun TubeView(
                     val sparkleRadiusScale = with(densityScale) { 1.dp.toPx() }
 
                     onDrawBehind {
-                        val shadowTop = size.height - with(densityScale) { 10.dp.toPx() }
+                        val floorTop = size.height - floorHeight
                         drawOval(
                             brush = floorShadow,
-                            topLeft = Offset(bodyLeft - bodyWidth * 0.20f, shadowTop),
-                            size = Size(bodyWidth * 1.40f, with(densityScale) { 10.dp.toPx() })
+                            topLeft = Offset(bodyLeft - bodyWidth * 0.30f, floorTop),
+                            size = Size(bodyWidth * 1.60f, floorHeight)
                         )
                         floorReflection?.let {
                             drawOval(
                                 brush = it,
-                                topLeft = Offset(bodyLeft - bodyWidth * 0.20f, shadowTop),
-                                size = Size(bodyWidth * 1.40f, with(densityScale) { 10.dp.toPx() })
+                                topLeft = Offset(bodyLeft - bodyWidth * 0.30f, floorTop),
+                                size = Size(bodyWidth * 1.60f, floorHeight)
                             )
                         }
                         glowBrush?.let {
                             drawCircle(
                                 brush = it,
-                                radius = size.width * 0.82f,
-                                center = Offset(size.width / 2f, size.height * 0.60f)
+                                radius = glowRadius,
+                                center = glowCenter
                             )
                         }
                         if (highlightColor != null) {
-                            drawPath(
-                                path = bodyPath,
-                                color = highlightColor.copy(alpha = if (selected) 0.42f else 0.34f),
-                                style = Stroke(width = with(densityScale) { 9.dp.toPx() })
-                            )
+                            drawPath(bodyPath, highlightColor.copy(alpha = 0.08f), style = glowOuterStroke)
+                            drawPath(bodyPath, highlightColor.copy(alpha = 0.15f), style = glowMiddleStroke)
+                            drawPath(bodyPath, highlightColor.copy(alpha = 0.28f), style = glowInnerStroke)
+                            drawPath(bodyPath, highlightColor.copy(alpha = 0.85f), style = glowCoreStroke)
                         }
                         if (completedColor != null) {
-                            drawPath(
-                                path = bodyPath,
-                                color = completedColor.copy(alpha = 0.40f),
-                                style = Stroke(width = with(densityScale) { 8.dp.toPx() })
-                            )
+                            drawPath(bodyPath, completedColor.copy(alpha = 0.08f), style = glowOuterStroke)
+                            drawPath(bodyPath, completedColor.copy(alpha = 0.15f), style = glowMiddleStroke)
+                            drawPath(bodyPath, completedColor.copy(alpha = 0.28f), style = glowInnerStroke)
+                            drawPath(bodyPath, completedColor.copy(alpha = 0.85f), style = glowCoreStroke)
                         }
+
+                        drawPath(bodyPath, Color.White.copy(alpha = 0.025f))
+                        drawPath(bodyPath, glassBodyBrush)
+                        drawPath(innerPath, innerBorderColor, style = innerStroke)
 
                         val fill = (fillCount.value + bobState.value)
                             .coerceIn(0f, board.capacity.toFloat())
+                        val segmentLimit = minOf(tube.size, board.capacity)
                         clipPath(innerPath) {
                             var segment = 0
-                            val segmentLimit = minOf(tube.size, board.capacity)
                             while (segment < segmentLimit && segment.toFloat() < fill) {
                                 val fraction = (fill - segment).coerceIn(0f, 1f)
                                 val segmentBottom = innerBottom - segment * segmentHeight
@@ -413,13 +480,7 @@ internal fun TubeView(
                                     topLeft = segmentOffset,
                                     size = segmentRect
                                 )
-                                val capTop = segmentTop - ellipseHeight / 2f
-                                drawOval(
-                                    brush = liquidSurfaceBrushes[colorId],
-                                    topLeft = Offset(innerLeft, capTop),
-                                    size = Size(innerWidth, ellipseHeight)
-                                )
-                                val edgeGlow = liquidColors[colorId].lightened(0.36f).copy(alpha = 0.40f)
+                                val edgeGlow = liquidColors[colorId].lightened(0.20f).copy(alpha = 0.40f)
                                 val edgeWidth = with(densityScale) { 1.5.dp.toPx() }
                                 drawRect(
                                     color = edgeGlow,
@@ -467,15 +528,21 @@ internal fun TubeView(
                             val fullSegments = fill.toInt().coerceAtMost(segmentLimit)
                             while (boundary < fullSegments) {
                                 val boundaryY = innerBottom - boundary * segmentHeight
-                                val boundaryColor = liquidColors[tube[boundary - 1] % liquidColors.size]
+                                val segmentColor = liquidColors[tube[boundary - 1] % liquidColors.size]
+                                val surfaceTop = boundaryY - liquidSurfaceHeight / 2f
+                                drawOval(
+                                    brush = liquidSurfaceBrushes[tube[boundary - 1] % liquidColors.size],
+                                    topLeft = Offset(innerLeft, surfaceTop),
+                                    size = Size(innerWidth, liquidSurfaceHeight)
+                                )
                                 drawArc(
-                                    color = boundaryColor.lightened(0.32f).copy(alpha = 0.62f),
+                                    color = segmentColor.lightened(0.45f).copy(alpha = 0.60f),
                                     startAngle = 180f,
                                     sweepAngle = 180f,
                                     useCenter = false,
-                                    topLeft = Offset(innerLeft, boundaryY - ellipseHeight / 2f),
-                                    size = Size(innerWidth, ellipseHeight),
-                                    style = Stroke(width = with(densityScale) { 0.8.dp.toPx() })
+                                    topLeft = Offset(innerLeft, surfaceTop),
+                                    size = Size(innerWidth, liquidSurfaceHeight),
+                                    style = liquidSurfaceRimStroke
                                 )
                                 boundary++
                             }
@@ -483,15 +550,20 @@ internal fun TubeView(
                             if (fill > 0f && segmentLimit > 0) {
                                 val topIndex = minOf((fill - 0.001f).toInt(), segmentLimit - 1)
                                 val topY = innerBottom - fill * segmentHeight
-                                val topLeft = Offset(innerLeft, topY - ellipseHeight / 2f)
-                                val capSize = Size(innerWidth, ellipseHeight)
+                                val topLeft = Offset(innerLeft, topY - liquidSurfaceHeight / 2f)
+                                val capSize = Size(innerWidth, liquidSurfaceHeight)
+                                val capColor = liquidColors[tube[topIndex] % liquidColors.size]
                                 drawOval(
-                                    color = Color.White.copy(alpha = 0.82f),
+                                    color = capColor.lightened(0.30f),
+                                    topLeft = topLeft,
+                                    size = capSize
+                                )
+                                drawOval(
+                                    color = Color.White.copy(alpha = 0.70f),
                                     topLeft = topLeft,
                                     size = capSize,
-                                    style = Stroke(width = with(densityScale) { 0.8.dp.toPx() })
+                                    style = liquidTopRimStroke
                                 )
-                                val capColor = liquidColors[tube[topIndex] % liquidColors.size]
                                 drawArc(
                                     color = capColor.lightened(0.42f).copy(alpha = 0.88f),
                                     startAngle = 180f,
@@ -499,7 +571,7 @@ internal fun TubeView(
                                     useCenter = false,
                                     topLeft = topLeft,
                                     size = capSize,
-                                    style = Stroke(width = with(densityScale) { 1.dp.toPx() })
+                                    style = liquidSurfaceRimStroke
                                 )
                             }
 
@@ -521,12 +593,18 @@ internal fun TubeView(
                                         segmentBottom - filledHeight * cycle
                                     )
                                     drawCircle(
-                                        color = Color.White.copy(alpha = bubble.alpha),
+                                        color = Color.White.copy(alpha = 0.12f),
                                         radius = bubble.radius,
                                         center = center
                                     )
                                     drawCircle(
-                                        color = Color.White.copy(alpha = 0.88f),
+                                        color = Color.White.copy(alpha = 0.50f),
+                                        radius = bubble.radius,
+                                        center = center,
+                                        style = bubbleRimStroke
+                                    )
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = 0.90f),
                                         radius = bubble.radius * 0.30f,
                                         center = Offset(
                                             center.x - bubble.radius * 0.34f,
@@ -538,8 +616,57 @@ internal fun TubeView(
                             }
                         }
 
-                        drawPath(bodyPath, Color.White.copy(alpha = 0.025f))
-                        drawPath(bodyPath, glassBodyBrush)
+                        liquidOutlinePath.reset()
+                        if (fill > 0f && segmentLimit > 0) {
+                            val topY = innerBottom - fill * segmentHeight
+                            val innerRadius = innerWidth / 2f
+                            liquidOutlinePath.moveTo(innerLeft, topY)
+                            liquidOutlinePath.quadraticTo(
+                                innerLeft + innerWidth / 2f,
+                                topY - liquidSurfaceHeight,
+                                innerRight,
+                                topY
+                            )
+                            liquidOutlinePath.lineTo(innerRight, innerBottom - innerRadius)
+                            liquidOutlinePath.quadraticTo(
+                                innerRight,
+                                innerBottom,
+                                innerRight - innerRadius,
+                                innerBottom
+                            )
+                            liquidOutlinePath.lineTo(innerLeft + innerRadius, innerBottom)
+                            liquidOutlinePath.quadraticTo(
+                                innerLeft,
+                                innerBottom,
+                                innerLeft,
+                                innerBottom - innerRadius
+                            )
+                            liquidOutlinePath.lineTo(innerLeft, topY)
+                            liquidOutlinePath.close()
+                            val edgeColor = liquidColors[tube.first() % liquidColors.size]
+                                .lightened(0.32f)
+                            drawPath(
+                                liquidOutlinePath,
+                                edgeColor.copy(alpha = 0.08f),
+                                style = glowOuterStroke
+                            )
+                            drawPath(
+                                liquidOutlinePath,
+                                edgeColor.copy(alpha = 0.15f),
+                                style = glowMiddleStroke
+                            )
+                            drawPath(
+                                liquidOutlinePath,
+                                edgeColor.copy(alpha = 0.28f),
+                                style = glowInnerStroke
+                            )
+                            drawPath(
+                                liquidOutlinePath,
+                                edgeColor.copy(alpha = 0.85f),
+                                style = glowCoreStroke
+                            )
+                        }
+
                         drawRoundRect(
                             brush = leftStreakBrush,
                             topLeft = Offset(
@@ -547,10 +674,22 @@ internal fun TubeView(
                                 bodyTop + with(densityScale) { 8.dp.toPx() }
                             ),
                             size = Size(
-                                bodyWidth * 0.12f,
+                                bodyWidth * 0.10f,
                                 bodyHeight * 0.74f
                             ),
-                            cornerRadius = CornerRadius(bodyWidth * 0.06f, bodyWidth * 0.06f)
+                            cornerRadius = CornerRadius(bodyWidth * 0.05f, bodyWidth * 0.05f)
+                        )
+                        drawRoundRect(
+                            brush = wideStreakBrush,
+                            topLeft = Offset(
+                                wideStreakLeft,
+                                bodyTop + with(densityScale) { 10.dp.toPx() }
+                            ),
+                            size = Size(
+                                wideStreakWidth,
+                                bodyHeight * 0.70f
+                            ),
+                            cornerRadius = CornerRadius(bodyWidth * 0.12f, bodyWidth * 0.12f)
                         )
                         drawRoundRect(
                             brush = rightStreakBrush,
@@ -565,7 +704,7 @@ internal fun TubeView(
                             cornerRadius = CornerRadius(bodyWidth * 0.02f, bodyWidth * 0.02f)
                         )
                         drawArc(
-                            color = Color.White.copy(alpha = 0.48f),
+                            color = Color.White.copy(alpha = 0.58f),
                             startAngle = 18f,
                             sweepAngle = 144f,
                             useCenter = false,
@@ -579,11 +718,10 @@ internal fun TubeView(
                             ),
                             style = Stroke(
                                 width = with(densityScale) { 1.5.dp.toPx() },
-                                cap = androidx.compose.ui.graphics.StrokeCap.Round
+                                cap = StrokeCap.Round
                             )
                         )
-                        drawPath(bodyPath, borderColor, style = Stroke(width = outerStroke))
-                        drawPath(innerPath, innerBorderColor, style = Stroke(width = innerStroke))
+                        drawPath(bodyPath, borderColor, style = outerStroke)
 
                         val lipTopLeft = Offset(lipLeft, lipTop)
                         drawOval(
@@ -606,7 +744,7 @@ internal fun TubeView(
                             color = Color.White.copy(alpha = 0.72f),
                             topLeft = lipTopLeft,
                             size = lipSize,
-                            style = Stroke(width = outerStroke)
+                            style = outerStroke
                         )
                         drawOval(
                             color = Color.White.copy(alpha = 0.22f),
@@ -618,7 +756,7 @@ internal fun TubeView(
                                 lipWidth - with(densityScale) { 10.dp.toPx() },
                                 lipHeight - with(densityScale) { 6.dp.toPx() }
                             ),
-                            style = Stroke(width = innerStroke)
+                            style = innerStroke
                         )
 
                         if (completed && sparkle.value < 1f) {
