@@ -423,90 +423,93 @@ private fun HomeScreen(
     }
     val activeBob = if (animationsEnabled) bob else 0f
 
-    Column(
-        modifier = modifier
+    Box(modifier = modifier.fillMaxSize()) {
+        AmbientBokeh(Modifier.fillMaxSize())
+        Column(
+            modifier = Modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
             .padding(horizontal = 18.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        GlassPanel(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                Text(
-                    text = "ColorPour",
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = "Sort the colors, one pour at a time",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Row(
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(152.dp)
-                        .padding(top = 5.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    heroBoard.tubes.indices.forEach { index ->
-                        TubeView(
-                            board = heroBoard,
-                            index = index,
-                            tubeWidth = 38.dp,
-                            tubeHeight = 132.dp,
-                            fillCountTarget = heroBoard.tubes[index].size.toFloat(),
-                            liquidBob = activeBob,
-                            showLabel = false,
-                            animationsEnabled = animationsEnabled
-                        )
+                    Text(
+                        text = "ColorPour",
+                        style = MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Sort the colors, one pour at a time",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(152.dp)
+                            .padding(top = 5.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        heroBoard.tubes.indices.forEach { index ->
+                            TubeView(
+                                board = heroBoard,
+                                index = index,
+                                tubeWidth = 38.dp,
+                                tubeHeight = 132.dp,
+                                fillCountTarget = heroBoard.tubes[index].size.toFloat(),
+                                liquidBob = activeBob,
+                                showLabel = false,
+                                animationsEnabled = animationsEnabled
+                            )
+                        }
                     }
                 }
             }
+
+            HintBalanceChip(hintBalance)
+
+            GradientActionCard(
+                colors = listOf(Color(0xFF14B8A6), Color(0xFF06B6D4)),
+                icon = Icons.Default.PlayArrow,
+                title = "Play Level $level",
+                subtitle = "Continue your color-sorting journey",
+                onClick = onPlay
+            )
+            GradientActionCard(
+                colors = listOf(Color(0xFFF43F5E), Color(0xFFD946EF)),
+                icon = Icons.Default.AutoAwesome,
+                title = "Extreme · Level $extremeLevel",
+                subtitle = "Strict pours · one spare tube",
+                outlined = true,
+                onClick = onExtreme
+            )
+            GradientActionCard(
+                colors = listOf(Color(0xFFF59E0B), Color(0xFFF97316)),
+                icon = Icons.Default.DateRange,
+                title = "Daily puzzle",
+                subtitle = "Streak $dailyStreak · best $bestStreak · one new puzzle each day",
+                enabled = !dailySolved,
+                trailing = if (dailySolved) "Solved today" else null,
+                onClick = onDaily
+            )
+
+            Text(
+                text = "Your progress is saved on this device.",
+                modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
         }
-
-        HintBalanceChip(hintBalance)
-
-        GradientActionCard(
-            colors = listOf(Color(0xFF14B8A6), Color(0xFF06B6D4)),
-            icon = Icons.Default.PlayArrow,
-            title = "Play Level $level",
-            subtitle = "Continue your color-sorting journey",
-            onClick = onPlay
-        )
-        GradientActionCard(
-            colors = listOf(Color(0xFFF43F5E), Color(0xFFD946EF)),
-            icon = Icons.Default.AutoAwesome,
-            title = "Extreme · Level $extremeLevel",
-            subtitle = "Strict pours · one spare tube",
-            outlined = true,
-            onClick = onExtreme
-        )
-        GradientActionCard(
-            colors = listOf(Color(0xFFF59E0B), Color(0xFFF97316)),
-            icon = Icons.Default.DateRange,
-            title = "Daily puzzle",
-            subtitle = "Streak $dailyStreak · best $bestStreak · one new puzzle each day",
-            enabled = !dailySolved,
-            trailing = if (dailySolved) "Solved today" else null,
-            onClick = onDaily
-        )
-
-        Text(
-            text = "Your progress is saved on this device.",
-            modifier = Modifier.fillMaxWidth().padding(top = 1.dp),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
     }
 }
 
@@ -691,6 +694,7 @@ private fun GameScreen(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
+        AmbientBokeh(Modifier.fillMaxSize())
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -749,6 +753,7 @@ private fun GameScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
+                    .boardSpotlight()
             ) {
                 val metrics = remember(maxWidth, maxHeight, game.board.tubes.size, game.board.capacity) {
                     chooseTubeGrid(maxWidth, maxHeight, game.board.tubes.size, game.board.capacity)

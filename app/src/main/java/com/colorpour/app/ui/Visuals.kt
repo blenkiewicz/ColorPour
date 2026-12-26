@@ -34,25 +34,109 @@ internal val liquidColors = listOf(
 
 internal val colorSymbols = listOf("●", "▲", "■", "◆", "★", "♥", "♣", "♠", "✚", "✖", "⬟", "☾")
 
-internal val liquidGradientBrushes = liquidColors.map { color ->
-    Brush.verticalGradient(
-        colors = listOf(color.lightened(0.18f), color.darkened(0.12f))
+internal val liquidSideGradientBrushes = liquidColors.map { color ->
+    val edge = color.darkened(0.30f)
+    Brush.horizontalGradient(
+        colorStops = arrayOf(
+            0f to edge,
+            0.18f to color.lightened(0.08f),
+            0.35f to color.lightened(0.20f),
+            0.62f to color.lightened(0.10f),
+            0.82f to color,
+            1f to edge
+        )
     )
 }
 
-private fun Color.lightened(amount: Float) = Color(
+internal val liquidSurfaceBrushes = liquidColors.map { color ->
+    Brush.horizontalGradient(
+        colorStops = arrayOf(
+            0f to color.lightened(0.18f),
+            0.35f to color.lightened(0.34f),
+            1f to color.lightened(0.16f)
+        )
+    )
+}
+
+internal val liquidVerticalShadeBrush = Brush.verticalGradient(
+    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.12f))
+)
+
+internal fun Color.lightened(amount: Float) = Color(
     red = red + (1f - red) * amount,
     green = green + (1f - green) * amount,
     blue = blue + (1f - blue) * amount,
     alpha = alpha
 )
 
-private fun Color.darkened(amount: Float) = Color(
+internal fun Color.darkened(amount: Float) = Color(
     red = red * (1f - amount),
     green = green * (1f - amount),
     blue = blue * (1f - amount),
     alpha = alpha
 )
+
+private data class BokehSpec(
+    val x: Float,
+    val y: Float,
+    val diameterDp: Float,
+    val color: Color,
+    val alpha: Float
+)
+
+private data class BokehCircle(val center: Offset, val radius: Float, val color: Color)
+
+private val bokehSpecs = listOf(
+    BokehSpec(0.08f, 0.13f, 18f, Color(0xFF14B8A6), 0.07f),
+    BokehSpec(0.79f, 0.09f, 31f, Color(0xFFD946EF), 0.05f),
+    BokehSpec(0.91f, 0.28f, 12f, Color(0xFF3B82F6), 0.08f),
+    BokehSpec(0.23f, 0.34f, 25f, Color(0xFF3B82F6), 0.05f),
+    BokehSpec(0.68f, 0.41f, 11f, Color(0xFF14B8A6), 0.09f),
+    BokehSpec(0.12f, 0.56f, 34f, Color(0xFFD946EF), 0.04f),
+    BokehSpec(0.83f, 0.63f, 22f, Color(0xFF3B82F6), 0.06f),
+    BokehSpec(0.38f, 0.70f, 14f, Color(0xFF14B8A6), 0.08f),
+    BokehSpec(0.94f, 0.82f, 38f, Color(0xFFD946EF), 0.04f),
+    BokehSpec(0.09f, 0.88f, 12f, Color(0xFF3B82F6), 0.09f),
+    BokehSpec(0.57f, 0.92f, 28f, Color(0xFF14B8A6), 0.05f),
+    BokehSpec(0.46f, 0.22f, 9f, Color(0xFFD946EF), 0.10f)
+)
+
+@Composable
+internal fun AmbientBokeh(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.drawWithCache {
+            val circles = Array(bokehSpecs.size) { index ->
+                val spec = bokehSpecs[index]
+                BokehCircle(
+                    center = Offset(size.width * spec.x, size.height * spec.y),
+                    radius = with(this) { spec.diameterDp.dp.toPx() / 2f },
+                    color = spec.color.copy(alpha = spec.alpha)
+                )
+            }
+            onDrawBehind {
+                var index = 0
+                while (index < circles.size) {
+                    val circle = circles[index]
+                    drawCircle(circle.color, circle.radius, circle.center)
+                    index++
+                }
+            }
+        }
+    ) {}
+}
+
+internal fun Modifier.boardSpotlight(): Modifier = drawWithCache {
+    val spotlight = Brush.radialGradient(
+        colors = listOf(
+            Color(0xFF7168F4).copy(alpha = 0.18f),
+            Color(0xFF3B82F6).copy(alpha = 0.08f),
+            Color.Transparent
+        ),
+        center = Offset(size.width * 0.5f, size.height * 0.52f),
+        radius = size.maxDimension * 0.74f
+    )
+    onDrawBehind { drawRect(spotlight) }
+}
 
 @Composable
 internal fun AppBackdrop(content: @Composable BoxScope.() -> Unit) {

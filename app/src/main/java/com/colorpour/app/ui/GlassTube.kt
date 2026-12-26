@@ -1,52 +1,71 @@
 package com.colorpour.app.ui
 
+import android.graphics.Color as AndroidColor
+import android.graphics.Paint as NativePaint
+import android.graphics.Typeface
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.colorpour.app.domain.Board
 import kotlin.math.max
+import kotlin.random.Random
 
-private data class LiquidBlock(val colorId: Int, val count: Float)
+private data class BubbleSpec(
+    val segment: Int,
+    val x: Float,
+    val restingY: Float,
+    val radiusDp: Float,
+    val alpha: Float,
+    val phase: Float
+)
+
+private data class BubbleDrawSpec(
+    val segment: Int,
+    val x: Float,
+    val restingY: Float,
+    val radius: Float,
+    val alpha: Float,
+    val phase: Float
+)
 
 private data class SparkleSpec(val x: Float, val y: Float, val phase: Float, val size: Float)
 
@@ -75,11 +94,6 @@ internal fun TubeView(
         currentTube.isNotEmpty() &&
         currentTube.all { it == currentTube.first() }
     val completedColor = if (completed) liquidColors[currentTube.first() % liquidColors.size] else null
-    val rimShadowColor = if (MaterialTheme.colorScheme.background.red > 0.5f) {
-        Color(0xFF1A1240).copy(alpha = 0.16f)
-    } else {
-        Color.Transparent
-    }
     val highlightColor = when {
         selected -> MaterialTheme.colorScheme.primary
         highlightedFrom -> MaterialTheme.colorScheme.secondary
@@ -94,29 +108,34 @@ internal fun TubeView(
             snap()
         },
         label = "tubeFill$index"
-    ).value
-    val visibleFill = (fillCount + liquidBob).coerceIn(0f, board.capacity.toFloat())
-    val blocks = remember(tube) {
-        buildList {
-            var position = 0
-            while (position < tube.size) {
-                val colorId = tube[position]
-                var count = 1
-                while (position + count < tube.size && tube[position + count] == colorId) count++
-                add(LiquidBlock(colorId, count.toFloat()))
-                position += count
+    )
+    val bobState = rememberUpdatedState(liquidBob)
+    val bubbleRise = remember(index) { Animatable(0f) }
+    val bubbleSpecs = remember(index, tube) {
+        if (tube.isEmpty()) {
+            emptyList()
+        } else {
+            val bubbleCount = 4 + ((index * 31 + tube.size * 17) % 4)
+            buildList {
+                var bubble = 0
+                while (bubble < bubbleCount) {
+                    val segment = bubble % tube.size
+                    val random = Random(index * 104729 + segment * 13007 + bubble * 97 + 17)
+                    add(
+                        BubbleSpec(
+                            segment = segment,
+                            x = 0.16f + random.nextFloat() * 0.68f,
+                            restingY = 0.08f + random.nextFloat() * 0.84f,
+                            radiusDp = 1.2f + random.nextFloat() * 1.8f,
+                            alpha = 0.25f + random.nextFloat() * 0.20f,
+                            phase = random.nextFloat()
+                        )
+                    )
+                    bubble++
+                }
             }
         }
     }
-    val visibleBlocks = ArrayList<LiquidBlock>(blocks.size)
-    var remaining = visibleFill
-    for (block in blocks) {
-        if (remaining <= 0f) break
-        val visibleCount = minOf(block.count, remaining)
-        visibleBlocks += block.copy(count = visibleCount)
-        remaining -= visibleCount
-    }
-    val emptyWeight = (board.capacity - visibleFill).coerceAtLeast(0f)
     val sparkle = remember { Animatable(1f) }
     val sparkleSpecs = remember(index) {
         listOf(
@@ -130,6 +149,19 @@ internal fun TubeView(
             SparkleSpec(0.78f, 0.84f, 0.80f, 2.1f)
         )
     }
+    LaunchedEffect(animationsEnabled, tube.isNotEmpty()) {
+        if (animationsEnabled && tube.isNotEmpty()) {
+            while (true) {
+                bubbleRise.snapTo(0f)
+                bubbleRise.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 6_000, easing = LinearEasing)
+                )
+            }
+        } else {
+            bubbleRise.snapTo(0f)
+        }
+    }
     LaunchedEffect(completed, animationsEnabled) {
         if (completed && animationsEnabled) {
             sparkle.snapTo(0f)
@@ -139,17 +171,12 @@ internal fun TubeView(
         }
     }
 
+    val density = LocalDensity.current
     val lift = animateFloatAsState(
-        targetValue = if (selected) with(androidx.compose.ui.platform.LocalDensity.current) { (-10).dp.toPx() } else 0f,
+        targetValue = if (selected) with(density) { (-10).dp.toPx() } else 0f,
         animationSpec = if (animationsEnabled) tween(180) else snap(),
         label = "tubeLift$index"
     ).value
-    val innerShape = RoundedCornerShape(
-        topStart = 3.dp,
-        topEnd = 3.dp,
-        bottomStart = (tubeWidth / 2 - 7.dp).coerceAtLeast(3.dp),
-        bottomEnd = (tubeWidth / 2 - 7.dp).coerceAtLeast(3.dp)
-    )
     val tubeContentDescription = buildString {
         append("Tube ${index + 1}")
         if (selected) append(", selected")
@@ -167,124 +194,433 @@ internal fun TubeView(
             },
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(
+        Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(tubeHeight)
+                .graphicsLayer {
+                    translationY = lift
+                    rotationZ = rotationDegrees
+                }
                 .drawWithCache {
-                    val density = this
-                    val bodyLeft = with(density) { 3.dp.toPx() }
+                    val densityScale = density
+                    val bodyLeft = with(densityScale) { 4.dp.toPx() }
                     val bodyRight = size.width - bodyLeft
-                    val bodyTop = with(density) { 8.dp.toPx() }
-                    val bodyBottom = size.height - with(density) { 2.dp.toPx() }
-                    val bottomRadius = (bodyRight - bodyLeft) / 2f
-                    val topRadius = with(density) { 3.dp.toPx() }
+                    val bodyTop = with(densityScale) { 9.dp.toPx() }
+                    val bodyBottom = size.height - with(densityScale) { 7.dp.toPx() }
+                    val bodyWidth = bodyRight - bodyLeft
+                    val bodyHeight = bodyBottom - bodyTop
+                    val bodyRadius = bodyWidth / 2f
+                    val topRadius = with(densityScale) { 2.dp.toPx() }
+                    val innerInset = with(densityScale) { 3.dp.toPx() }
+                    val innerLeft = bodyLeft + innerInset
+                    val innerRight = bodyRight - innerInset
+                    val innerTop = bodyTop + with(densityScale) { 8.dp.toPx() }
+                    val innerBottom = bodyBottom - with(densityScale) { 4.dp.toPx() }
+                    val innerWidth = innerRight - innerLeft
+                    val segmentHeight = (innerBottom - innerTop) / board.capacity.toFloat()
+                    val ellipseHeight = bodyWidth * 0.18f
+                    val outerStroke = with(densityScale) { 2.dp.toPx() }
+                    val innerStroke = with(densityScale) { 1.dp.toPx() }
+                    val lipHeight = bodyWidth * 0.22f
+                    val lipLeft = bodyLeft - with(densityScale) { 2.dp.toPx() }
+                    val lipWidth = bodyWidth + with(densityScale) { 4.dp.toPx() }
+                    val lipTop = bodyTop - with(densityScale) { 3.dp.toPx() }
+                    val lipSize = Size(lipWidth, lipHeight)
                     val bodyPath = Path().apply {
                         moveTo(bodyLeft + topRadius, bodyTop)
                         lineTo(bodyRight - topRadius, bodyTop)
                         quadraticTo(bodyRight, bodyTop, bodyRight, bodyTop + topRadius)
-                        lineTo(bodyRight, bodyBottom - bottomRadius)
-                        quadraticTo(bodyRight, bodyBottom, bodyRight - bottomRadius, bodyBottom)
-                        lineTo(bodyLeft + bottomRadius, bodyBottom)
-                        quadraticTo(bodyLeft, bodyBottom, bodyLeft, bodyBottom - bottomRadius)
+                        lineTo(bodyRight, bodyBottom - bodyRadius)
+                        quadraticTo(bodyRight, bodyBottom, bodyRight - bodyRadius, bodyBottom)
+                        lineTo(bodyLeft + bodyRadius, bodyBottom)
+                        quadraticTo(bodyLeft, bodyBottom, bodyLeft, bodyBottom - bodyRadius)
                         lineTo(bodyLeft, bodyTop + topRadius)
                         quadraticTo(bodyLeft, bodyTop, bodyLeft + topRadius, bodyTop)
                         close()
                     }
-                    val glowBrush = (completedColor ?: highlightColor)?.let { glow ->
+                    val innerRadius = innerWidth / 2f
+                    val innerPath = Path().apply {
+                        moveTo(innerLeft + topRadius, innerTop)
+                        lineTo(innerRight - topRadius, innerTop)
+                        quadraticTo(innerRight, innerTop, innerRight, innerTop + topRadius)
+                        lineTo(innerRight, innerBottom - innerRadius)
+                        quadraticTo(innerRight, innerBottom, innerRight - innerRadius, innerBottom)
+                        lineTo(innerLeft + innerRadius, innerBottom)
+                        quadraticTo(innerLeft, innerBottom, innerLeft, innerBottom - innerRadius)
+                        lineTo(innerLeft, innerTop + topRadius)
+                        quadraticTo(innerLeft, innerTop, innerLeft + topRadius, innerTop)
+                        close()
+                    }
+                    val baseColor = tube.firstOrNull()?.let { liquidColors[it % liquidColors.size] }
+                    val glowColor = completedColor ?: baseColor ?: highlightColor
+                    val glowBrush = glowColor?.let { color ->
                         Brush.radialGradient(
-                            colors = listOf(glow.copy(alpha = if (completed) 0.30f else 0.20f), Color.Transparent),
-                            center = Offset(size.width / 2f, size.height / 2f),
-                            radius = max(size.width, size.height) * 0.72f
+                            colors = listOf(
+                                color.copy(alpha = if (completed) 0.34f else 0.25f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width / 2f, size.height * 0.60f),
+                            radius = size.width * 0.82f
                         )
                     }
-                    val specular = Brush.verticalGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.25f), Color.White.copy(alpha = 0f)),
+                    val floorShadow = Brush.radialGradient(
+                        colors = listOf(Color.Black.copy(alpha = 0.28f), Color.Transparent),
+                        center = Offset(size.width / 2f, with(densityScale) { 5.dp.toPx() }),
+                        radius = size.width * 0.72f
+                    )
+                    val floorReflection = baseColor?.let { color ->
+                        Brush.radialGradient(
+                            colors = listOf(color.copy(alpha = 0.16f), Color.Transparent),
+                            center = Offset(size.width / 2f, with(densityScale) { 5.dp.toPx() }),
+                            radius = size.width * 0.72f
+                        )
+                    }
+                    val glassBodyBrush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.24f),
+                            Color.White.copy(alpha = 0.06f),
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.04f),
+                            Color.White.copy(alpha = 0.22f)
+                        )
+                    )
+                    val leftStreakBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.55f),
+                            Color.White.copy(alpha = 0.20f),
+                            Color.Transparent
+                        ),
                         startY = bodyTop,
                         endY = bodyBottom
                     )
-                    val rimColor = Color.White.copy(alpha = 0.35f)
-                    val borderWidth = with(density) { 1.5.dp.toPx() }
-                    val glowWidth = with(density) { 8.dp.toPx() }
-                    val lipTop = with(density) { 3.dp.toPx() }
-                    val lipHeight = with(density) { 7.dp.toPx() }
-                    val lipRadius = with(density) { 4.dp.toPx() }
-                    val specularWidth = with(density) { 4.dp.toPx() }
-                    val innerTop = with(density) { 11.dp.toPx() }
-                    val innerBottom = size.height - with(density) { 4.dp.toPx() }
-                    val meniscusY = innerBottom -
-                        (innerBottom - innerTop) * (visibleFill / board.capacity.toFloat())
-                    val meniscusStart = with(density) { 7.dp.toPx() }
-                    val meniscusEnd = size.width - meniscusStart
+                    val rightStreakBrush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.30f),
+                            Color.White.copy(alpha = 0.12f),
+                            Color.Transparent
+                        ),
+                        startY = bodyTop,
+                        endY = bodyBottom
+                    )
+                    val bubbleDrawSpecs = Array(bubbleSpecs.size) { bubbleIndex ->
+                        val spec = bubbleSpecs[bubbleIndex]
+                        BubbleDrawSpec(
+                            segment = spec.segment,
+                            x = spec.x,
+                            restingY = spec.restingY,
+                            radius = with(densityScale) { spec.radiusDp.dp.toPx() },
+                            alpha = spec.alpha,
+                            phase = spec.phase
+                        )
+                    }
+                    val symbolTextSize = minOf(
+                        with(densityScale) { 14.sp.toPx() },
+                        size.width * 0.34f
+                    )
+                    val symbolPaint = if (colorblindSymbols) {
+                        NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                            color = AndroidColor.WHITE
+                            textAlign = NativePaint.Align.CENTER
+                            textSize = symbolTextSize
+                            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                        }
+                    } else {
+                        null
+                    }
+                    val symbolShadowPaint = symbolPaint?.let { paint ->
+                        NativePaint(paint).apply { color = AndroidColor.argb(150, 0, 0, 0) }
+                    }
+                    val symbolBaselineOffset = symbolPaint?.fontMetrics?.let {
+                        (it.ascent + it.descent) / 2f
+                    } ?: 0f
+                    val symbolShadowOffset = with(densityScale) { 1.dp.toPx() }
+                    val borderColor = Color.White.copy(alpha = 0.45f)
+                    val innerBorderColor = Color.White.copy(alpha = 0.15f)
+                    val sparkleRadiusScale = with(densityScale) { 1.dp.toPx() }
 
-                    onDrawWithContent {
-                        glowBrush?.let {
-                            drawRoundRect(
+                    onDrawBehind {
+                        val shadowTop = size.height - with(densityScale) { 10.dp.toPx() }
+                        drawOval(
+                            brush = floorShadow,
+                            topLeft = Offset(bodyLeft - bodyWidth * 0.20f, shadowTop),
+                            size = Size(bodyWidth * 1.40f, with(densityScale) { 10.dp.toPx() })
+                        )
+                        floorReflection?.let {
+                            drawOval(
                                 brush = it,
-                                topLeft = Offset(bodyLeft - glowWidth / 2f, bodyTop),
-                                size = Size(bodyRight - bodyLeft + glowWidth, bodyBottom - bodyTop),
-                                cornerRadius = CornerRadius(bottomRadius, bottomRadius)
+                                topLeft = Offset(bodyLeft - bodyWidth * 0.20f, shadowTop),
+                                size = Size(bodyWidth * 1.40f, with(densityScale) { 10.dp.toPx() })
                             )
                         }
-                        highlightColor?.let {
+                        glowBrush?.let {
+                            drawCircle(
+                                brush = it,
+                                radius = size.width * 0.82f,
+                                center = Offset(size.width / 2f, size.height * 0.60f)
+                            )
+                        }
+                        if (highlightColor != null) {
                             drawPath(
                                 path = bodyPath,
-                                color = it.copy(alpha = 0.24f),
-                                style = Stroke(width = glowWidth)
+                                color = highlightColor.copy(alpha = if (selected) 0.42f else 0.34f),
+                                style = Stroke(width = with(densityScale) { 9.dp.toPx() })
                             )
                         }
-                        drawPath(bodyPath, Color.White.copy(alpha = 0.07f))
+                        if (completedColor != null) {
+                            drawPath(
+                                path = bodyPath,
+                                color = completedColor.copy(alpha = 0.40f),
+                                style = Stroke(width = with(densityScale) { 8.dp.toPx() })
+                            )
+                        }
+
+                        val fill = (fillCount.value + bobState.value)
+                            .coerceIn(0f, board.capacity.toFloat())
+                        clipPath(innerPath) {
+                            var segment = 0
+                            val segmentLimit = minOf(tube.size, board.capacity)
+                            while (segment < segmentLimit && segment.toFloat() < fill) {
+                                val fraction = (fill - segment).coerceIn(0f, 1f)
+                                val segmentBottom = innerBottom - segment * segmentHeight
+                                val segmentTop = segmentBottom - fraction * segmentHeight
+                                val colorId = tube[segment] % liquidColors.size
+                                val segmentRect = Size(innerWidth, segmentBottom - segmentTop)
+                                val segmentOffset = Offset(innerLeft, segmentTop)
+                                drawRect(
+                                    brush = liquidSideGradientBrushes[colorId],
+                                    topLeft = segmentOffset,
+                                    size = segmentRect
+                                )
+                                drawRect(
+                                    brush = liquidVerticalShadeBrush,
+                                    topLeft = segmentOffset,
+                                    size = segmentRect
+                                )
+                                val capTop = segmentTop - ellipseHeight / 2f
+                                drawOval(
+                                    brush = liquidSurfaceBrushes[colorId],
+                                    topLeft = Offset(innerLeft, capTop),
+                                    size = Size(innerWidth, ellipseHeight)
+                                )
+                                val edgeGlow = liquidColors[colorId].lightened(0.36f).copy(alpha = 0.40f)
+                                val edgeWidth = with(densityScale) { 1.5.dp.toPx() }
+                                drawRect(
+                                    color = edgeGlow,
+                                    topLeft = Offset(innerLeft + with(densityScale) { 0.5.dp.toPx() }, segmentTop),
+                                    size = Size(edgeWidth, segmentBottom - segmentTop)
+                                )
+                                drawRect(
+                                    color = edgeGlow,
+                                    topLeft = Offset(innerRight - edgeWidth - with(densityScale) { 0.5.dp.toPx() }, segmentTop),
+                                    size = Size(edgeWidth, segmentBottom - segmentTop)
+                                )
+                                if (symbolPaint != null && symbolShadowPaint != null) {
+                                    val centerX = size.width / 2f
+                                    val centerY = (segmentTop + segmentBottom) / 2f
+                                    val symbol = colorSymbols[colorId % colorSymbols.size]
+                                    val symbolColor = if (colorId == 2 || colorId == 11) {
+                                        AndroidColor.rgb(24, 32, 51)
+                                    } else {
+                                        AndroidColor.WHITE
+                                    }
+                                    symbolPaint.color = symbolColor
+                                    symbolShadowPaint.color = if (symbolColor == AndroidColor.WHITE) {
+                                        AndroidColor.argb(150, 0, 0, 0)
+                                    } else {
+                                        AndroidColor.argb(110, 255, 255, 255)
+                                    }
+                                    val baseline = centerY - symbolBaselineOffset
+                                    drawContext.canvas.nativeCanvas.drawText(
+                                        symbol,
+                                        centerX + symbolShadowOffset,
+                                        baseline + symbolShadowOffset,
+                                        symbolShadowPaint
+                                    )
+                                    drawContext.canvas.nativeCanvas.drawText(
+                                        symbol,
+                                        centerX,
+                                        baseline,
+                                        symbolPaint
+                                    )
+                                }
+                                segment++
+                            }
+
+                            var boundary = 1
+                            val fullSegments = fill.toInt().coerceAtMost(segmentLimit)
+                            while (boundary < fullSegments) {
+                                val boundaryY = innerBottom - boundary * segmentHeight
+                                val boundaryColor = liquidColors[tube[boundary - 1] % liquidColors.size]
+                                drawArc(
+                                    color = boundaryColor.lightened(0.32f).copy(alpha = 0.62f),
+                                    startAngle = 180f,
+                                    sweepAngle = 180f,
+                                    useCenter = false,
+                                    topLeft = Offset(innerLeft, boundaryY - ellipseHeight / 2f),
+                                    size = Size(innerWidth, ellipseHeight),
+                                    style = Stroke(width = with(densityScale) { 0.8.dp.toPx() })
+                                )
+                                boundary++
+                            }
+
+                            if (fill > 0f && segmentLimit > 0) {
+                                val topIndex = minOf((fill - 0.001f).toInt(), segmentLimit - 1)
+                                val topY = innerBottom - fill * segmentHeight
+                                val topLeft = Offset(innerLeft, topY - ellipseHeight / 2f)
+                                val capSize = Size(innerWidth, ellipseHeight)
+                                drawOval(
+                                    color = Color.White.copy(alpha = 0.82f),
+                                    topLeft = topLeft,
+                                    size = capSize,
+                                    style = Stroke(width = with(densityScale) { 0.8.dp.toPx() })
+                                )
+                                val capColor = liquidColors[tube[topIndex] % liquidColors.size]
+                                drawArc(
+                                    color = capColor.lightened(0.42f).copy(alpha = 0.88f),
+                                    startAngle = 180f,
+                                    sweepAngle = 180f,
+                                    useCenter = false,
+                                    topLeft = topLeft,
+                                    size = capSize,
+                                    style = Stroke(width = with(densityScale) { 1.dp.toPx() })
+                                )
+                            }
+
+                            val bubbleProgress = if (animationsEnabled) bubbleRise.value else 0f
+                            var bubbleIndex = 0
+                            while (bubbleIndex < bubbleDrawSpecs.size) {
+                                val bubble = bubbleDrawSpecs[bubbleIndex]
+                                if (bubble.segment < fill) {
+                                    val segmentBottom = innerBottom - bubble.segment * segmentHeight
+                                    val filledHeight = segmentHeight *
+                                        (fill - bubble.segment).coerceIn(0f, 1f)
+                                    val cycle = if (animationsEnabled) {
+                                        (bubble.restingY + bubbleProgress + bubble.phase) % 1f
+                                    } else {
+                                        bubble.restingY
+                                    }
+                                    val center = Offset(
+                                        innerLeft + innerWidth * bubble.x,
+                                        segmentBottom - filledHeight * cycle
+                                    )
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = bubble.alpha),
+                                        radius = bubble.radius,
+                                        center = center
+                                    )
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = 0.88f),
+                                        radius = bubble.radius * 0.30f,
+                                        center = Offset(
+                                            center.x - bubble.radius * 0.34f,
+                                            center.y - bubble.radius * 0.34f
+                                        )
+                                    )
+                                }
+                                bubbleIndex++
+                            }
+                        }
+
+                        drawPath(bodyPath, Color.White.copy(alpha = 0.025f))
+                        drawPath(bodyPath, glassBodyBrush)
                         drawRoundRect(
-                            color = Color.White.copy(alpha = 0.12f),
-                            topLeft = Offset(0f, lipTop),
-                            size = Size(size.width, lipHeight),
-                            cornerRadius = CornerRadius(lipRadius, lipRadius)
+                            brush = leftStreakBrush,
+                            topLeft = Offset(
+                                bodyLeft + bodyWidth * 0.17f,
+                                bodyTop + with(densityScale) { 8.dp.toPx() }
+                            ),
+                            size = Size(
+                                bodyWidth * 0.12f,
+                                bodyHeight * 0.74f
+                            ),
+                            cornerRadius = CornerRadius(bodyWidth * 0.06f, bodyWidth * 0.06f)
                         )
-                        drawContent()
-                        if (visibleFill > 0f) {
-                            drawLine(
-                                color = Color.White.copy(alpha = 0.52f),
-                                start = Offset(meniscusStart, meniscusY),
-                                end = Offset(meniscusEnd, meniscusY),
-                                strokeWidth = with(density) { 1.dp.toPx() },
+                        drawRoundRect(
+                            brush = rightStreakBrush,
+                            topLeft = Offset(
+                                bodyRight - bodyWidth * 0.10f,
+                                bodyTop + with(densityScale) { 12.dp.toPx() }
+                            ),
+                            size = Size(
+                                bodyWidth * 0.04f,
+                                bodyHeight * 0.68f
+                            ),
+                            cornerRadius = CornerRadius(bodyWidth * 0.02f, bodyWidth * 0.02f)
+                        )
+                        drawArc(
+                            color = Color.White.copy(alpha = 0.48f),
+                            startAngle = 18f,
+                            sweepAngle = 144f,
+                            useCenter = false,
+                            topLeft = Offset(
+                                bodyLeft + with(densityScale) { 5.dp.toPx() },
+                                bodyBottom - bodyRadius * 0.54f
+                            ),
+                            size = Size(
+                                bodyWidth - with(densityScale) { 10.dp.toPx() },
+                                bodyRadius * 0.92f
+                            ),
+                            style = Stroke(
+                                width = with(densityScale) { 1.5.dp.toPx() },
                                 cap = androidx.compose.ui.graphics.StrokeCap.Round
                             )
-                        }
-                        drawRoundRect(
-                            brush = specular,
-                            topLeft = Offset(bodyLeft + (bodyRight - bodyLeft) * 0.25f, bodyTop),
-                            size = Size(specularWidth, bodyBottom - bodyTop),
-                            cornerRadius = CornerRadius(specularWidth / 2f, specularWidth / 2f)
                         )
-                        if (rimShadowColor.alpha > 0f) {
-                            drawPath(bodyPath, rimShadowColor, style = Stroke(width = borderWidth * 2f))
-                        }
-                        drawPath(bodyPath, rimColor, style = Stroke(width = borderWidth))
-                        drawRoundRect(
-                            color = rimShadowColor,
-                            topLeft = Offset(0f, lipTop),
-                            size = Size(size.width, lipHeight),
-                            cornerRadius = CornerRadius(lipRadius, lipRadius),
-                            style = Stroke(width = borderWidth * 2f)
+                        drawPath(bodyPath, borderColor, style = Stroke(width = outerStroke))
+                        drawPath(innerPath, innerBorderColor, style = Stroke(width = innerStroke))
+
+                        val lipTopLeft = Offset(lipLeft, lipTop)
+                        drawOval(
+                            color = Color.White.copy(alpha = 0.10f),
+                            topLeft = lipTopLeft,
+                            size = lipSize
                         )
-                        drawRoundRect(
-                            color = rimColor,
-                            topLeft = Offset(0f, lipTop),
-                            size = Size(size.width, lipHeight),
-                            cornerRadius = CornerRadius(lipRadius, lipRadius),
-                            style = Stroke(width = borderWidth)
+                        drawOval(
+                            color = Color(0xFF101427).copy(alpha = 0.62f),
+                            topLeft = Offset(
+                                lipLeft + with(densityScale) { 4.dp.toPx() },
+                                lipTop + with(densityScale) { 2.dp.toPx() }
+                            ),
+                            size = Size(
+                                lipWidth - with(densityScale) { 8.dp.toPx() },
+                                lipHeight - with(densityScale) { 4.dp.toPx() }
+                            )
                         )
+                        drawOval(
+                            color = Color.White.copy(alpha = 0.72f),
+                            topLeft = lipTopLeft,
+                            size = lipSize,
+                            style = Stroke(width = outerStroke)
+                        )
+                        drawOval(
+                            color = Color.White.copy(alpha = 0.22f),
+                            topLeft = Offset(
+                                lipLeft + with(densityScale) { 5.dp.toPx() },
+                                lipTop + with(densityScale) { 3.dp.toPx() }
+                            ),
+                            size = Size(
+                                lipWidth - with(densityScale) { 10.dp.toPx() },
+                                lipHeight - with(densityScale) { 6.dp.toPx() }
+                            ),
+                            style = Stroke(width = innerStroke)
+                        )
+
                         if (completed && sparkle.value < 1f) {
                             val progress = sparkle.value
-                            sparkleSpecs.forEach { spec ->
-                                val localProgress = ((progress - spec.phase * 0.18f) / (1f - spec.phase * 0.18f))
-                                    .coerceIn(0f, 1f)
+                            var sparkleIndex = 0
+                            while (sparkleIndex < sparkleSpecs.size) {
+                                val spec = sparkleSpecs[sparkleIndex]
+                                val localProgress = (
+                                    (progress - spec.phase * 0.18f) / (1f - spec.phase * 0.18f)
+                                    ).coerceIn(0f, 1f)
                                 val alpha = (1f - localProgress).coerceIn(0f, 1f)
                                 val center = Offset(
                                     size.width * spec.x,
-                                    size.height * spec.y - with(density) { 7.dp.toPx() } * localProgress
+                                    size.height * spec.y -
+                                        with(densityScale) { 7.dp.toPx() } * localProgress
                                 )
-                                val radius = with(density) { spec.size.dp.toPx() } * (0.7f + localProgress * 0.6f)
+                                val radius = spec.size * sparkleRadiusScale *
+                                    (0.7f + localProgress * 0.6f)
                                 val color = Color.White.copy(alpha = alpha)
                                 drawCircle(color, radius, center)
                                 drawLine(
@@ -299,57 +635,13 @@ internal fun TubeView(
                                     Offset(center.x, center.y + radius * 1.8f),
                                     strokeWidth = max(1f, radius * 0.45f)
                                 )
+                                sparkleIndex++
                             }
                         }
                     }
                 }
-                .then(
-                    Modifier
-                        .graphicsLayer {
-                            translationY = lift
-                            rotationZ = rotationDegrees
-                        }
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = 11.dp, bottom = 4.dp, start = 5.dp, end = 5.dp)
-                    .clip(innerShape),
-                verticalArrangement = Arrangement.Bottom
-            ) {
-                if (emptyWeight > 0.001f) {
-                    Spacer(Modifier.fillMaxWidth().weight(emptyWeight))
-                }
-                visibleBlocks.asReversed().forEach { block ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(block.count)
-                            .background(liquidGradientBrushes[block.colorId % liquidGradientBrushes.size]),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (colorblindSymbols) {
-                            Text(
-                                text = colorSymbols[block.colorId % colorSymbols.size],
-                                color = if (
-                                    block.colorId % liquidColors.size == 2 ||
-                                    block.colorId % liquidColors.size == 11
-                                ) {
-                                    Color(0xFF182033)
-                                } else {
-                                    Color.White
-                                },
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Black,
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                }
-            }
-        }
+        ) {}
+
         if (showLabel) {
             Text(
                 text = if (completed) "✓" else "${index + 1}",
