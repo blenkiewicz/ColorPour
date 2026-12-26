@@ -9,18 +9,16 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -88,8 +86,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -102,6 +102,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.colorpour.app.BuildConfig
 import com.colorpour.app.MainViewModel
+import com.colorpour.app.R
 import com.colorpour.app.Screen
 import com.colorpour.app.GameMode
 import com.colorpour.app.ads.AdBanner
@@ -199,7 +200,6 @@ fun ColorPourApp(viewModel: MainViewModel) {
                     dailyStreak = viewModel.progress.dailyStreak,
                     bestStreak = viewModel.progress.bestStreak,
                     dailySolved = viewModel.dailySolvedToday,
-                    animationsEnabled = animationsEnabled,
                     onPlay = viewModel::openLevel,
                     onExtreme = viewModel::openExtreme,
                     onDaily = viewModel::openDaily,
@@ -398,30 +398,12 @@ private fun HomeScreen(
     dailyStreak: Int,
     bestStreak: Int,
     dailySolved: Boolean,
-    animationsEnabled: Boolean,
     onPlay: () -> Unit,
     onExtreme: () -> Unit,
     onDaily: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
-    val transition = rememberInfiniteTransition(label = "homeTubeBob")
-    val bob by transition.animateFloat(
-        initialValue = -0.14f,
-        targetValue = 0.14f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "homeTubeLiquidBob"
-    )
-    val heroBoard = remember {
-        Board(
-            tubes = listOf(listOf(0, 0, 0), listOf(5, 5), listOf(8, 8, 8)),
-            capacity = 4
-        )
-    }
-    val activeBob = if (animationsEnabled) bob else 0f
 
     Box(modifier = modifier.fillMaxSize()) {
         AmbientBokeh(Modifier.fillMaxSize())
@@ -432,46 +414,50 @@ private fun HomeScreen(
             .padding(horizontal = 18.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            GlassPanel(modifier = Modifier.fillMaxWidth()) {
+            val heroShape = RoundedCornerShape(24.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1.71f)
+                    .clip(heroShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.24f), heroShape)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.home_hero),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.Transparent,
+                                    Color(0xFF0B1026).copy(alpha = 0.14f),
+                                    Color(0xFF0B1026).copy(alpha = 0.88f)
+                                )
+                            )
+                        )
+                )
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                        .align(Alignment.BottomStart)
+                        .padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         text = "ColorPour",
                         style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = Color.White
                     )
                     Text(
                         text = "Sort the colors, one pour at a time",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = Color.White.copy(alpha = 0.9f)
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(152.dp)
-                            .padding(top = 5.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        heroBoard.tubes.indices.forEach { index ->
-                            TubeView(
-                                board = heroBoard,
-                                index = index,
-                                tubeWidth = 38.dp,
-                                tubeHeight = 132.dp,
-                                fillCountTarget = heroBoard.tubes[index].size.toFloat(),
-                                liquidBob = activeBob,
-                                showLabel = false,
-                                animationsEnabled = animationsEnabled
-                            )
-                        }
-                    }
                 }
             }
 
