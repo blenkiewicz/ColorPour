@@ -95,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.colorpour.app.BuildConfig
 import com.colorpour.app.MainViewModel
 import com.colorpour.app.Screen
 import com.colorpour.app.GameMode
@@ -206,11 +207,19 @@ fun ColorPourApp(viewModel: MainViewModel) {
                     haptics = viewModel.progress.haptics,
                     colorblindSymbols = viewModel.progress.colorblindSymbols,
                     privacyOptionsAvailable = AdsController.privacyOptionsRequired,
+                    privacyPolicyAvailable = BuildConfig.PRIVACY_POLICY_URL.isNotBlank(),
                     onThemeMode = viewModel::setThemeMode,
                     onLargeText = viewModel::setLargeText,
                     onHaptics = viewModel::setHaptics,
                     onColorblindSymbols = viewModel::setColorblindSymbols,
                     onPrivacyOptions = { activity?.let(AdsController::showPrivacyOptions) },
+                    onOpenPolicy = {
+                        runCatching {
+                            activity?.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.PRIVACY_POLICY_URL))
+                            )
+                        }.onFailure { viewModel.showMessage("No app can open the privacy policy link.") }
+                    },
                     onFeedback = {
                         val intent = Intent(
                             Intent.ACTION_SENDTO,
@@ -1172,11 +1181,13 @@ private fun SettingsScreen(
     haptics: Boolean,
     colorblindSymbols: Boolean,
     privacyOptionsAvailable: Boolean,
+    privacyPolicyAvailable: Boolean,
     onThemeMode: (ThemeMode) -> Unit,
     onLargeText: (Boolean) -> Unit,
     onHaptics: (Boolean) -> Unit,
     onColorblindSymbols: (Boolean) -> Unit,
     onPrivacyOptions: () -> Unit,
+    onOpenPolicy: () -> Unit,
     onFeedback: () -> Unit,
     onHome: () -> Unit,
     modifier: Modifier = Modifier
@@ -1232,6 +1243,11 @@ private fun SettingsScreen(
             if (privacyOptionsAvailable) {
                 TextButton(onClick = onPrivacyOptions) {
                     Text("Privacy choices")
+                }
+            }
+            if (privacyPolicyAvailable) {
+                TextButton(onClick = onOpenPolicy) {
+                    Text("Privacy policy")
                 }
             }
             TextButton(onClick = onFeedback) {
