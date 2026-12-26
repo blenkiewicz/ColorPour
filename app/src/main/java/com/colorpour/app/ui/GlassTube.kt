@@ -270,6 +270,26 @@ internal fun TubeView(
                         cap = StrokeCap.Round,
                         join = StrokeJoin.Round
                     )
+                    val liquidGlowOuterStroke = Stroke(
+                        width = with(densityScale) { 10.5.dp.toPx() },
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val liquidGlowMiddleStroke = Stroke(
+                        width = with(densityScale) { 6.75.dp.toPx() },
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val liquidGlowInnerStroke = Stroke(
+                        width = with(densityScale) { 3.75.dp.toPx() },
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                    val liquidGlowCoreStroke = Stroke(
+                        width = with(densityScale) { 2.25.dp.toPx() },
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
                     val liquidSurfaceRimStroke = Stroke(
                         width = with(densityScale) { 0.8.dp.toPx() },
                         cap = StrokeCap.Round
@@ -314,15 +334,20 @@ internal fun TubeView(
                     val liquidOutlinePath = Path()
                     val baseColor = tube.firstOrNull()?.let { liquidColors[it % liquidColors.size] }
                     val glowColor = completedColor ?: baseColor ?: highlightColor
+                    val glowAlpha = when {
+                        completedColor != null -> 0.55f
+                        baseColor != null -> 0.50f
+                        else -> 0.45f
+                    }
                     val glowCenter = Offset(
                         size.width / 2f,
                         innerTop + (innerBottom - innerTop) * 0.70f
                     )
-                    val glowRadius = size.width * 1.1f
+                    val glowRadius = size.width * 1.2f
                     val glowBrush = glowColor?.let { color ->
                         Brush.radialGradient(
                             colors = listOf(
-                                color.copy(alpha = if (completed) 0.55f else 0.45f),
+                                color.copy(alpha = glowAlpha),
                                 Color.Transparent
                             ),
                             center = glowCenter,
@@ -647,23 +672,23 @@ internal fun TubeView(
                                 .lightened(0.32f)
                             drawPath(
                                 liquidOutlinePath,
-                                edgeColor.copy(alpha = 0.08f),
-                                style = glowOuterStroke
+                                edgeColor.copy(alpha = 0.112f),
+                                style = liquidGlowOuterStroke
                             )
                             drawPath(
                                 liquidOutlinePath,
-                                edgeColor.copy(alpha = 0.15f),
-                                style = glowMiddleStroke
+                                edgeColor.copy(alpha = 0.21f),
+                                style = liquidGlowMiddleStroke
                             )
                             drawPath(
                                 liquidOutlinePath,
-                                edgeColor.copy(alpha = 0.28f),
-                                style = glowInnerStroke
+                                edgeColor.copy(alpha = 0.392f),
+                                style = liquidGlowInnerStroke
                             )
                             drawPath(
                                 liquidOutlinePath,
-                                edgeColor.copy(alpha = 0.85f),
-                                style = glowCoreStroke
+                                edgeColor.copy(alpha = 0.5f),
+                                style = liquidGlowCoreStroke
                             )
                         }
 
@@ -704,6 +729,26 @@ internal fun TubeView(
                             cornerRadius = CornerRadius(bodyWidth * 0.02f, bodyWidth * 0.02f)
                         )
                         drawPath(bodyPath, borderColor, style = outerStroke)
+                        if (baseColor != null && fill > 0f) {
+                            val liquidTop = innerBottom - fill * segmentHeight
+                            val liquidRimTint = baseColor.lightened(0.25f).copy(alpha = 0.35f)
+                            val tintStrokeWidth = with(densityScale) { 1.4.dp.toPx() }
+                            val wallBottom = bodyBottom - bodyRadius
+                            drawLine(
+                                color = liquidRimTint,
+                                start = Offset(bodyLeft, liquidTop),
+                                end = Offset(bodyLeft, wallBottom),
+                                strokeWidth = tintStrokeWidth,
+                                cap = StrokeCap.Round
+                            )
+                            drawLine(
+                                color = liquidRimTint,
+                                start = Offset(bodyRight, liquidTop),
+                                end = Offset(bodyRight, wallBottom),
+                                strokeWidth = tintStrokeWidth,
+                                cap = StrokeCap.Round
+                            )
+                        }
 
                         val lipTopLeft = Offset(lipLeft, lipTop)
                         drawOval(

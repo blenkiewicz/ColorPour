@@ -112,24 +112,34 @@ private data class BokehSpec(
     val y: Float,
     val diameterDp: Float,
     val color: Color,
-    val alpha: Float
+    val alpha: Float,
+    val soft: Boolean = false
 )
 
-private data class BokehCircle(val center: Offset, val radius: Float, val color: Color)
+private data class BokehCircle(
+    val center: Offset,
+    val radius: Float,
+    val color: Color,
+    val brush: Brush?
+)
 
 private val bokehSpecs = listOf(
-    BokehSpec(0.08f, 0.13f, 18f, Color(0xFF14B8A6), 0.07f),
-    BokehSpec(0.79f, 0.09f, 31f, Color(0xFFD946EF), 0.05f),
-    BokehSpec(0.91f, 0.28f, 12f, Color(0xFF3B82F6), 0.08f),
-    BokehSpec(0.23f, 0.34f, 25f, Color(0xFF3B82F6), 0.05f),
-    BokehSpec(0.68f, 0.41f, 11f, Color(0xFF14B8A6), 0.09f),
-    BokehSpec(0.12f, 0.56f, 34f, Color(0xFFD946EF), 0.04f),
-    BokehSpec(0.83f, 0.63f, 22f, Color(0xFF3B82F6), 0.06f),
-    BokehSpec(0.38f, 0.70f, 14f, Color(0xFF14B8A6), 0.08f),
-    BokehSpec(0.94f, 0.82f, 38f, Color(0xFFD946EF), 0.04f),
-    BokehSpec(0.09f, 0.88f, 12f, Color(0xFF3B82F6), 0.09f),
-    BokehSpec(0.57f, 0.92f, 28f, Color(0xFF14B8A6), 0.05f),
-    BokehSpec(0.46f, 0.22f, 9f, Color(0xFFD946EF), 0.10f)
+    BokehSpec(0.07f, 0.12f, 20f, Color(0xFF14B8A6), 0.12f, soft = true),
+    BokehSpec(0.28f, 0.08f, 16f, Color(0xFF3B82F6), 0.09f),
+    BokehSpec(0.56f, 0.10f, 30f, Color(0xFF7C3AED), 0.14f, soft = true),
+    BokehSpec(0.89f, 0.12f, 25f, Color(0xFFD946EF), 0.12f, soft = true),
+    BokehSpec(0.95f, 0.31f, 15f, Color(0xFF3B82F6), 0.11f),
+    BokehSpec(0.74f, 0.28f, 34f, Color(0xFFD946EF), 0.16f, soft = true),
+    BokehSpec(0.15f, 0.32f, 28f, Color(0xFF3B82F6), 0.13f, soft = true),
+    BokehSpec(0.42f, 0.38f, 11f, Color(0xFF14B8A6), 0.09f),
+    BokehSpec(0.91f, 0.52f, 36f, Color(0xFF7C3AED), 0.15f, soft = true),
+    BokehSpec(0.08f, 0.58f, 13f, Color(0xFFD946EF), 0.10f),
+    BokehSpec(0.32f, 0.67f, 18f, Color(0xFF3B82F6), 0.13f),
+    BokehSpec(0.67f, 0.69f, 29f, Color(0xFF14B8A6), 0.16f, soft = true),
+    BokehSpec(0.88f, 0.76f, 22f, Color(0xFF3B82F6), 0.08f),
+    BokehSpec(0.18f, 0.84f, 36f, Color(0xFFD946EF), 0.12f, soft = true),
+    BokehSpec(0.50f, 0.93f, 16f, Color(0xFF7C3AED), 0.11f),
+    BokehSpec(0.77f, 0.93f, 30f, Color(0xFF14B8A6), 0.18f, soft = true)
 )
 
 @Composable
@@ -138,17 +148,31 @@ internal fun AmbientBokeh(modifier: Modifier = Modifier) {
         modifier = modifier.drawWithCache {
             val circles = Array(bokehSpecs.size) { index ->
                 val spec = bokehSpecs[index]
+                val color = spec.color.copy(alpha = spec.alpha)
+                val radius = with(this) { spec.diameterDp.dp.toPx() / 2f }
                 BokehCircle(
                     center = Offset(size.width * spec.x, size.height * spec.y),
-                    radius = with(this) { spec.diameterDp.dp.toPx() / 2f },
-                    color = spec.color.copy(alpha = spec.alpha)
+                    radius = radius,
+                    color = color,
+                    brush = if (spec.soft) {
+                        Brush.radialGradient(
+                            colors = listOf(color, color.copy(alpha = 0f)),
+                            radius = radius
+                        )
+                    } else {
+                        null
+                    }
                 )
             }
             onDrawBehind {
                 var index = 0
                 while (index < circles.size) {
                     val circle = circles[index]
-                    drawCircle(circle.color, circle.radius, circle.center)
+                    if (circle.brush == null) {
+                        drawCircle(circle.color, circle.radius, circle.center)
+                    } else {
+                        drawCircle(circle.brush, circle.radius, circle.center)
+                    }
                     index++
                 }
             }
@@ -159,11 +183,10 @@ internal fun AmbientBokeh(modifier: Modifier = Modifier) {
 internal fun Modifier.boardSpotlight(): Modifier = drawWithCache {
     val spotlight = Brush.radialGradient(
         colors = listOf(
-            Color(0xFF7168F4).copy(alpha = 0.18f),
-            Color(0xFF3B82F6).copy(alpha = 0.08f),
+            Color(0xFF8B5CF6).copy(alpha = 0.25f),
             Color.Transparent
         ),
-        center = Offset(size.width * 0.5f, size.height * 0.52f),
+        center = Offset(size.width * 0.5f, size.height * 0.5f),
         radius = size.maxDimension * 0.74f
     )
     onDrawBehind { drawRect(spotlight) }

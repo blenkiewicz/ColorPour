@@ -911,14 +911,22 @@ private fun chooseTubeGrid(
     capacity: Int
 ): TubeGridMetrics {
     val safeTubeCount = tubeCount.coerceAtLeast(1)
+    val heightScale = 1f + 0.6f * capacity
+    if (safeTubeCount <= 5) {
+        val width = (maxWidth.value / safeTubeCount).coerceAtMost(80f)
+        val height = width * heightScale
+        if (width >= 40f && height + 18f <= maxHeight.value) {
+            return TubeGridMetrics(safeTubeCount, width.dp, height.dp)
+        }
+    }
     val maxColumns = min(
         safeTubeCount,
         floor(maxWidth.value / 40f).toInt().coerceAtLeast(1)
     )
     var best: TubeGridMetrics? = null
     for (columns in 1..maxColumns) {
-        val width = (maxWidth.value / columns).coerceIn(40f, 72f)
-        val height = width * (1f + 0.8f * capacity)
+        val width = (maxWidth.value / columns).coerceIn(40f, 80f)
+        val height = width * heightScale
         val rowCount = ceil(safeTubeCount.toFloat() / columns).toInt()
         val neededHeight = rowCount * (height + 18f) + (rowCount - 1) * 4f
         if (neededHeight <= maxHeight.value) {
@@ -930,8 +938,8 @@ private fun chooseTubeGrid(
         }
     }
     if (best != null) return best
-    val width = (maxWidth.value / maxColumns).coerceIn(40f, 72f)
-    return TubeGridMetrics(maxColumns, width.dp, (width * (1f + 0.8f * capacity)).dp)
+    val width = (maxWidth.value / maxColumns).coerceIn(40f, 80f)
+    return TubeGridMetrics(maxColumns, width.dp, (width * heightScale).dp)
 }
 
 @Composable
