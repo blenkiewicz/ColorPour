@@ -703,24 +703,6 @@ internal fun TubeView(
                             ),
                             cornerRadius = CornerRadius(bodyWidth * 0.02f, bodyWidth * 0.02f)
                         )
-                        drawArc(
-                            color = Color.White.copy(alpha = 0.58f),
-                            startAngle = 18f,
-                            sweepAngle = 144f,
-                            useCenter = false,
-                            topLeft = Offset(
-                                bodyLeft + with(densityScale) { 5.dp.toPx() },
-                                bodyBottom - bodyRadius * 0.54f
-                            ),
-                            size = Size(
-                                bodyWidth - with(densityScale) { 10.dp.toPx() },
-                                bodyRadius * 0.92f
-                            ),
-                            style = Stroke(
-                                width = with(densityScale) { 1.5.dp.toPx() },
-                                cap = StrokeCap.Round
-                            )
-                        )
                         drawPath(bodyPath, borderColor, style = outerStroke)
 
                         val lipTopLeft = Offset(lipLeft, lipTop)
