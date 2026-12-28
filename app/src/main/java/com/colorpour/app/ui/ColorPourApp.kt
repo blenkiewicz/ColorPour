@@ -682,7 +682,8 @@ private fun GameScreen(
     } else {
         null
     }
-    val highlightedMove = hintMove ?: tutorialMove
+    val highlightedFrom = hintMove?.first ?: tutorialMove?.first
+    val highlightedTo = hintMove?.second ?: tutorialMove?.takeIf { game.selected == it.first }?.second
     val tutorial = if (mode == GameMode.Level(1) && !game.board.isSolved) {
         tutorialStep(tutorialMove, game.selected, tutorialJustFinished)
     } else {
@@ -803,8 +804,8 @@ private fun GameScreen(
                                         tubeWidth = metrics.tubeWidth,
                                         tubeHeight = metrics.tubeHeight,
                                         selected = game.selected == index,
-                                        highlightedFrom = highlightedMove?.first == index,
-                                        highlightedTo = highlightedMove?.second == index,
+                                        highlightedFrom = highlightedFrom == index,
+                                        highlightedTo = highlightedTo == index,
                                         colorblindSymbols = colorblindSymbols,
                                         displayTube = visibleTube,
                                         fillCountTarget = targetFill,
