@@ -201,6 +201,7 @@ internal fun TubeView(
         append(".")
         if (selected) append(" Selected.")
         if (completed) append(" Complete.")
+        if (highlightedFrom || highlightedTo) append(" Suggested.")
     }
     val clickModifier = onClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier
 
