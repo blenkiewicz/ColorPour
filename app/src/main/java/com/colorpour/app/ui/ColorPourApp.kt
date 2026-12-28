@@ -260,6 +260,8 @@ fun ColorPourApp(viewModel: MainViewModel) {
                                 game = game,
                                 mode = screen.mode,
                                 hintMove = viewModel.hintMove,
+                                tutorialMove = viewModel.tutorialMove,
+                                tutorialJustFinished = viewModel.tutorialJustFinished,
                                 findingHint = viewModel.isFindingHint,
                                 largeText = viewModel.progress.largeText,
                                 colorblindSymbols = viewModel.progress.colorblindSymbols,
@@ -610,6 +612,8 @@ private fun GameScreen(
     game: GameState,
     mode: GameMode,
     hintMove: Pair<Int, Int>?,
+    tutorialMove: Pair<Int, Int>?,
+    tutorialJustFinished: Boolean,
     findingHint: Boolean,
     largeText: Boolean,
     hintBalance: Int,
@@ -678,6 +682,12 @@ private fun GameScreen(
     } else {
         null
     }
+    val highlightedMove = hintMove ?: tutorialMove
+    val tutorial = if (mode == GameMode.Level(1) && !game.board.isSolved) {
+        tutorialStep(tutorialMove, game.selected, tutorialJustFinished)
+    } else {
+        null
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         AmbientBokeh(Modifier.fillMaxSize())
@@ -735,6 +745,20 @@ private fun GameScreen(
                     textAlign = TextAlign.Center
                 )
             }
+            tutorial?.let { step ->
+                Text(
+                    text = step.message,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 3.dp)
+                        .background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    textAlign = TextAlign.Center
+                )
+            }
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -779,8 +803,8 @@ private fun GameScreen(
                                         tubeWidth = metrics.tubeWidth,
                                         tubeHeight = metrics.tubeHeight,
                                         selected = game.selected == index,
-                                        highlightedFrom = hintMove?.first == index,
-                                        highlightedTo = hintMove?.second == index,
+                                        highlightedFrom = highlightedMove?.first == index,
+                                        highlightedTo = highlightedMove?.second == index,
                                         colorblindSymbols = colorblindSymbols,
                                         displayTube = visibleTube,
                                         fillCountTarget = targetFill,

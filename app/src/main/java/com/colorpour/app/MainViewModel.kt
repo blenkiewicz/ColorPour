@@ -48,6 +48,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         private set
     var hintMove by mutableStateOf<Pair<Int, Int>?>(null)
         private set
+    var tutorialMove by mutableStateOf<Pair<Int, Int>?>(null)
+        private set
+    var tutorialJustFinished by mutableStateOf(false)
+        private set
     var hintOfferVisible by mutableStateOf(false)
         private set
     var message by mutableStateOf<String?>(null)
@@ -91,6 +95,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         screen = Screen.Home
         gameState = null
         hintMove = null
+        tutorialMove = null
+        tutorialJustFinished = false
         hintOfferVisible = false
     }
 
@@ -98,6 +104,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val current = gameState ?: return
         val updated = current.tap(index)
         gameState = updated
+        if (updated.moves > current.moves &&
+            (screen as? Screen.Game)?.mode == GameMode.Level(1) &&
+            !progress.tutorialDone
+        ) {
+            tutorialJustFinished = true
+            updateProgress(progress.copy(tutorialDone = true))
+        }
         val keepHint = hintMove != null &&
             updated.board == current.board &&
             updated.selected == hintMove?.first
@@ -158,7 +171,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun restartPuzzle() {
         val current = screen as? Screen.Game ?: return
+        val finishedTutorial = tutorialJustFinished
         startGame(current.mode, activeDailyEpochDay)
+        tutorialJustFinished = finishedTutorial
     }
 
     fun nextAfterWin(onLevelBreak: () -> Unit) {
@@ -217,20 +232,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         completionRecorded = false
         gameState = null
         hintMove = null
+        tutorialMove = null
+        tutorialJustFinished = false
         hintOfferVisible = false
         isLoading = true
         isFindingHint = false
         screen = Screen.Game(mode)
+        val shouldShowTutorial = mode == GameMode.Level(1) && !progress.tutorialDone
         gameGenerationJob = viewModelScope.launch {
-            val board = withContext(Dispatchers.Default) {
-                when (mode) {
+            val (board, firstTutorialMove) = withContext(Dispatchers.Default) {
+                val board = when (mode) {
                     is GameMode.Level -> levelBoard(mode.level)
                     is GameMode.Extreme -> extremeBoard(mode.level)
                     GameMode.Daily -> dailyBoard(requireNotNull(day))
                 }
+                board to if (shouldShowTutorial) solve(board)?.firstOrNull() else null
             }
             if (screen == Screen.Game(mode)) {
                 gameState = GameState(board)
+                tutorialMove = firstTutorialMove
                 isLoading = false
             }
         }
@@ -266,6 +286,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun updateProgress(updated: Progress) {
         progress = updated
+        if (updated.tutorialDone) tutorialMove = null
         repository.save(updated)
     }
 
